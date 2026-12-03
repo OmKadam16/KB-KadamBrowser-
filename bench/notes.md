@@ -84,6 +84,32 @@ Its fixed cost alone (Say OK) is 11,894 tokens and $0.048, against browse's
   Claude: 129,980 tokens and $0.218, 2.0 turns on every task (from 160,817,
   $0.231); 14 of 14 right.
 
+- Round five (speed): Chrome now starts when the server does, while the
+  model writes its first call (with a window: no window until that call), and
+  a step's answer no longer waits for pictures and fonts, only for the
+  document, its scripts, styles and data requests, and a third of a second
+  with no change. Answers are trimmed (a thing the step named by its handle
+  is said by handle alone; shorter first look hints; 10 sections, 6 parts),
+  and the tool description is 750 characters (was 922). Real Claude, 7 tasks
+  × 2, default prompt: 7.3 s a task (was 10.5 s in the same session; 6.2 s
+  without Late text, whose site waits 5 s by design), 132,823 tokens and
+  $0.217 (was 130,531 and $0.220: the same within noise; two runs took a
+  third turn), 14 of 14 right. With a lean system prompt for every arm,
+  against Playwright's MCP: 8.5× fewer tokens, 2.9× fewer dollars, and the
+  tokens the tool itself adds 13.6× fewer.
+
+## What is fixed, and what browse can still change
+
+Per request, Claude Code's own system prompt is about 3,400 tokens, and having
+any tool at all adds about 480 more (measured with a one-word tool). Browse's
+own definitions add about 370. A two-turn task under the default prompt is
+about 9,100 tokens, of which about 8,500 are fixed; browse's answers are about
+500. So against Claude Code's default total, 10× fewer tokens than Playwright
+cannot be reached (it is 4.9× now); 5× fewer dollars neither (2.1×). With the
+same short prompt for every arm, the tokens the browser tool adds are 13.6×
+fewer than Playwright's. Time: Claude Code takes about 3 seconds to start and
+answer `Say OK.` with no tools; the model about 1 second a turn.
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to

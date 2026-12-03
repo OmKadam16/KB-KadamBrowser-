@@ -71,6 +71,9 @@ interface StepResult {
   image?: Picture;
 }
 
+/** How long a page must stay unchanged, once loaded, to count as settled (longer than a 300 ms ticker). */
+const QUIET_MS = 350;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -87,7 +90,13 @@ export class BrowseSession {
   /** Notes from events (native boxes, downloads) since the last step. */
   #notes: string[] = [];
   #acceptNext = false;
-  #requests = new Map<string, number>();
+  /** Requests in flight: when each started, and whether it only holds up a page that is still loading (scripts, styles). */
+  #requests = new Map<string, { at: number; early: boolean }>();
+  /** The window starting in the background (warm), so the first call need not wait for it. */
+  #starting: Promise<void> | null = null;
+  #closed = false;
+  /** How long each part of the last call took, in ms (for KADAM_BROWSE_TRACE and the benchmark). */
+  timings: Record<string, number> = {};
   #introduced = false;
   /** Picture pixels per window pixel in the last look at the window, for `click at x y`. */
   #lookScale = 1;
@@ -109,28 +118,61 @@ export class BrowseSession {
     return this.#chrome;
   }
 
-  async #ensure(): Promise<PageLink> {
-    if (this.#chrome === null) {
-      if (this.#options.attach !== undefined) {
-        // The user's own Chrome: browse opens its own tab and leaves the user's tabs alone.
-        this.#chrome = await AttachedChrome.start(this.#options.attach);
-        await this.#attach(await this.#chrome.newTab("about:blank"));
-        return this.#page!;
-      }
-      this.#chrome = await BrowseChrome.start({ chrome: this.#options.chrome, profile: this.#options.profile, headless: this.#options.headless });
-      try {
-        const browser = await this.#chrome.browser();
-        await browser.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
-        browser.on("Browser.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? params.url ?? "a file"))} was refused; downloads need the user's permission (they can download it in the window)`));
-      } catch {
-        // Older browsers: downloads are still reported by the page.
-      }
-      const tabs = await this.#chrome.tabs();
-      await this.#attach(tabs[0] ?? (await this.#chrome.newTab("about:blank")));
+  /** Adds the time `work` takes to the part `label` of this call's timings. */
+  async #timed<T>(label: string, work: () => Promise<T>): Promise<T> {
+    const started = Date.now();
+    try {
+      return await work();
+    } finally {
+      this.timings[label] = (this.timings[label] ?? 0) + Date.now() - started;
     }
+  }
+
+  /**
+   * Starts the window now, in the background, so that it is ready by the time the agent's first call
+   * comes (the model takes a few seconds to write it). Not for the user's own Chrome: that would ask
+   * the user to Allow before anything was asked of browse. A failure is said by the first call.
+   */
+  warm(): void {
+    if (this.#options.attach !== undefined || this.#chrome !== null || this.#starting !== null) return;
+    // A visible window would pop up before the agent asked for anything: start Chrome with no window
+    // (the first call opens one). Headless, the tab is made ready too.
+    this.#starting = this.#start(!this.#options.headless).catch(() => { this.#chrome?.close(); this.#chrome = null; this.#page = null; });
+  }
+
+  async #start(windowless = false): Promise<void> {
+    if (this.#options.attach !== undefined) {
+      // The user's own Chrome: browse opens its own tab and leaves the user's tabs alone.
+      this.#chrome = await AttachedChrome.start(this.#options.attach);
+      await this.#attach(await this.#chrome.newTab("about:blank"));
+      return;
+    }
+    const chrome = await BrowseChrome.start({ chrome: this.#options.chrome, profile: this.#options.profile, headless: this.#options.headless, windowless });
+    this.#chrome = chrome;
+    if (this.#closed) { chrome.close(); this.#chrome = null; return; }
+    try {
+      const browser = await chrome.browser();
+      await browser.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
+      browser.on("Browser.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? params.url ?? "a file"))} was refused; downloads need the user's permission (they can download it in the window)`));
+    } catch {
+      // Older browsers: downloads are still reported by the page.
+    }
+    if (windowless) return;
+    const tabs = await chrome.tabs();
+    await this.#attach(tabs[0] ?? (await chrome.newTab("about:blank")));
+  }
+
+  async #ensure(): Promise<PageLink> {
+    if (this.#starting !== null) {
+      const starting = this.#starting;
+      await this.#timed("chrome", () => starting);
+      this.#starting = null;
+    }
+    if (this.#chrome === null) await this.#timed("chrome", () => this.#start());
+    const chrome = this.#chrome!;
     if (this.#page === null || this.#page.closed) {
-      const tabs = await this.#chrome.tabs();
-      await this.#attach(tabs.find((tab) => tab.id === this.#tab) ?? tabs[0] ?? (await this.#chrome.newTab("about:blank")));
+      const tabs = await chrome.tabs();
+      await this.#attach(tabs.find((tab) => tab.id === this.#tab) ?? tabs[0] ?? (await chrome.newTab("about:blank")));
     }
     return this.#page!;
   }
@@ -178,7 +220,8 @@ export class BrowseSession {
     });
     page.on("Page.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? "a file"))} was refused; downloads need the user's permission`));
     page.on("Network.requestWillBeSent", (params) => {
-      if (/^(Document|XHR|Fetch)$/.test(String(params.type))) this.#requests.set(String(params.requestId), Date.now());
+      const type = String(params.type);
+      if (/^(Document|XHR|Fetch|Script|Stylesheet)$/.test(type)) this.#requests.set(String(params.requestId), { at: Date.now(), early: type === "Script" || type === "Stylesheet" });
     });
     const done = (params: Record<string, unknown>): void => { this.#requests.delete(String(params.requestId)); };
     page.on("Network.loadingFinished", done);
@@ -251,31 +294,46 @@ export class BrowseSession {
    * false when it is loaded but keeps changing by itself (a clock, a feed), or time ran out.
    */
   async #settle(max: number): Promise<boolean> {
+    return this.#timed("settle", () => this.#settleNow(max));
+  }
+
+  async #settleNow(max: number): Promise<boolean> {
     const page = await this.#ensure();
     const started = Date.now();
     let last = -2;
-    let quiet = 0;
-    let calm = 0;
+    /** Since when the page has been ready (parsed, nothing it needs still coming), and unchanged. */
+    let readySince = 0;
+    let quietSince = started;
     while (Date.now() - started < max) {
-      await sleep(100);
+      await sleep(50);
       let state: [string, number];
       try {
         state = await page.evaluate<[string, number]>("[document.readyState, window.__kadamBrowse ? window.__kadamBrowse.mutations : -1]", 3000);
       } catch {
-        quiet = 0;
+        readySince = 0;
         continue;
       }
       const now = Date.now();
-      const busy = [...this.#requests.values()].some((at) => now - at < 3000);
-      if (state[0] === "complete" && !busy) {
-        // Loaded, nothing loading, yet changing for 1.5 seconds: it changes by itself.
-        if (++calm >= 15) return false;
-        if (state[1] === last) { if (++quiet >= 3) return true; } else quiet = 0;
-      } else { quiet = 0; calm = 0; }
+      // The page's text is there once its document is parsed and its scripts and styles have come;
+      // pictures and fonts still loading do not change what it says, so "complete" is not awaited.
+      const loading = state[0] !== "complete";
+      const busy = [...this.#requests.values()].some((request) => now - request.at < 3000 && (loading || !request.early));
+      if (state[0] !== "loading" && !busy && state[1] !== -1) {
+        if (readySince === 0) readySince = now;
+        if (state[1] !== last) quietSince = now;
+        // Unchanged for a moment: settled.
+        if (now - quietSince >= QUIET_MS) return true;
+        // Ready, yet changing for 1.5 seconds: it changes by itself (a clock, a feed).
+        if (now - readySince >= 1500) return false;
+      } else {
+        readySince = 0;
+        if (state[1] !== last) quietSince = now;
+      }
       last = state[1];
     }
     return false;
   }
+
 
   /** On a page that keeps changing: two looks apart, and the text that changed between them is "live". */
   async #learnLive(): Promise<void> {
@@ -288,6 +346,10 @@ export class BrowseSession {
   }
 
   async #snapshot(): Promise<Snapshot> {
+    return this.#timed("snapshot", () => this.#snapshotNow());
+  }
+
+  async #snapshotNow(): Promise<Snapshot> {
     const result = await this.#call<{ state: HandleState; snapshot: Snapshot }>(`K.observe(${JSON.stringify(this.#state)})`);
     this.#state = result.state;
     const snapshot = result.snapshot;
@@ -306,6 +368,10 @@ export class BrowseSession {
 
   /** The outline: short on the first look; `full` lists everything; `only` one part. */
   async #outline(only?: string, full = false): Promise<string[]> {
+    return this.#timed("outline", () => this.#outlineNow(only, full));
+  }
+
+  async #outlineNow(only?: string, full = false): Promise<string[]> {
     const max = only !== undefined ? 400 : full ? this.#options.maxLines ?? 120 : 40;
     const result = await this.#call<{ state: HandleState; lines: string[]; captcha: boolean }>(`K.outline(${JSON.stringify(this.#state)}, ${max}, ${JSON.stringify(only ?? null)}, ${full})`);
     this.#state = result.state;
@@ -358,6 +424,7 @@ export class BrowseSession {
 
   /** `browse_do`: runs the steps; each answers with what changed. `afterStep` is for the benchmark. */
   async run(text: string, afterStep?: (step: string) => Promise<void>): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
+    this.timings = {};
     await this.#ensure();
     const steps = splitSteps(text);
     const images: Picture[] = [];
@@ -566,6 +633,8 @@ export class BrowseSession {
     const tabsBefore = new Set((await this.#chrome!.tabs()).map((tab) => tab.id));
     let prefix: string[] = [];
     let wait = 4000;
+    /** The thing this step named by its handle: the agent knows its name, so what changed on it is said by handle alone. */
+    let target: string | null = null;
     switch (verb) {
       case "click":
       case "hover": {
@@ -594,6 +663,7 @@ export class BrowseSession {
         const near = /^(in|under|near)$/i.test(words[2]?.text ?? "") && words[3]?.quoted ? words[3].text : undefined;
         const handle = await this.#handle(words[1], verb, near);
         if (typeof handle !== "string") return { lines: [handle.error] };
+        if (handle === words[1]?.text) target = handle;
         const at = await this.#point(handle, verb);
         if (typeof at === "string") return { lines: [at] };
         await this.#mouse(at, verb === "click");
@@ -602,14 +672,15 @@ export class BrowseSession {
       }
       case "type": {
         const quoted = words.slice(1).filter((word) => word.quoted);
-        const target = words.length > 2 ? words[1] : undefined;
+        const field = words.length > 2 ? words[1] : undefined;
         const text = words.length > 2 ? words.slice(2).map((word) => word.text).join(" ") : quoted[0]?.text;
         if (text === undefined) return { lines: ["type needs a field and the words in quotes: type f1 \"words\""] };
         let handle: string | null = null;
-        if (target !== undefined) {
-          const found = await this.#handle(target, "type");
+        if (field !== undefined) {
+          const found = await this.#handle(field, "type");
           if (typeof found !== "string") return { lines: [found.error] };
           handle = found;
+          if (found === field.text) target = found;
         }
         const ready = handle === null ? await this.#call<string>("K.focusField(null)") : (await this.#callFor<string>(handle, `K.focusField(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
         if (ready === "gone") return { lines: [handle === null ? "cannot type: no field here; outline shows what is" : `${handle} is not on this page; outline shows what is`] };
@@ -630,6 +701,7 @@ export class BrowseSession {
       case "select": {
         const handle = await this.#handle(words[1], "select");
         if (typeof handle !== "string") return { lines: [handle.error] };
+        if (handle === words[1]?.text) target = handle;
         const wanted = words[2]?.text;
         if (wanted === undefined) return { lines: [`select needs the option in quotes: select ${handle} "Option"`] };
         const chosen = (await this.#callFor<string>(handle, `K.choose(${JSON.stringify(handle)}, ${JSON.stringify(wanted)})`, (value) => value === "gone")).value;
@@ -676,7 +748,7 @@ export class BrowseSession {
       case "go": {
         const url = normalizeUrl(words[1]?.text ?? "");
         if (url === null) return { lines: [`cannot open ${quote(words[1]?.text ?? "")}: only http, https and file addresses`] };
-        const result = await page.send("Page.navigate", { url }, 30000);
+        const result = await this.#timed("navigate", () => page.send("Page.navigate", { url }, 30000));
         if (typeof result.errorText === "string" && result.errorText !== "") return { lines: [`cannot open ${url}: ${result.errorText}`] };
         wait = 12000;
         break;
@@ -727,7 +799,10 @@ export class BrowseSession {
     if (isNewPage(before, after)) {
       return { lines: [...prefix, `now at ${after.url} ${quote(after.title)}`, ...(after.captcha ? [CAPTCHA] : []), ...this.#takeNotes()], after, moved: true };
     }
-    const change = describeChange(before, after, this.#live);
+    const change = describeChange(before, after, this.#live)
+      .filter((line) => target === null || line !== `focus: ${target}`)
+      .map((line) => target !== null && line.startsWith(`${target} "`) ? line.replace(/^(\S+) "(?:[^"\\]|\\.)*"(?: in "(?:[^"\\]|\\.)*")?: /, "$1: ") : line);
+    if (change.length === 0) change.push("nothing changed");
     const said = prefix.length > 0 && change[0] === "nothing changed" ? prefix : [...prefix, ...change];
     // A dialog that covered the page closed: the page under it is new to the agent, so its first look follows.
     if (before.modal !== null && after.modal === null) return { lines: [...said, ...this.#takeNotes()], after, moved: true };
@@ -831,7 +906,15 @@ export class BrowseSession {
     return listed;
   }
 
+  /** Closes the window, waiting first for one still starting (so no Chrome is left behind). */
+  async stop(): Promise<void> {
+    this.#closed = true;
+    if (this.#starting !== null) await this.#starting.catch(() => undefined);
+    this.close();
+  }
+
   close(): void {
+    this.#closed = true;
     this.#page?.close();
     this.#page = null;
     this.#chrome?.close();

@@ -4,13 +4,16 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
 import { chrome, serveFixtures, tempProfile, removeProfile } from "./helpers.mjs";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
-function client(profile) {
-  const child = spawn(process.execPath, [CLI, "--headless", "--profile", profile], { stdio: ["pipe", "pipe", "inherit"] });
+function client(profile, extra = [], env = {}) {
+  const child = spawn(process.execPath, [CLI, "--headless", "--profile", profile, ...extra], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, ...env } });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => {
     const message = JSON.parse(line);
@@ -93,6 +96,46 @@ test("an agent opens a page, acts, reads and looks", { skip: chrome === null ? "
 
   await mcp.close();
   await site.stop();
+  removeProfile(profile);
+});
+
+const until = async (check, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 100))) if (check()) return true; return false; };
+
+test("Chrome starts while the model writes its first call, and closes with the server", { skip: chrome === null ? "no Chrome installed" : false }, async () => {
+  const site = await serveFixtures();
+  const profile = tempProfile();
+  const trace = join(profile, "trace.jsonl");
+  const mcp = client(profile, [], { KADAM_BROWSE_TRACE: trace });
+  await mcp.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  // No call yet, and Chrome is already up.
+  assert.ok(await until(() => existsSync(join(profile, "DevToolsActivePort"))), "Chrome did not start before the first call");
+  await new Promise((done) => setTimeout(done, 500));
+  const opened = (await mcp.request("tools/call", { name: "browse", arguments: { steps: `open ${site.origin}` } })).result;
+  assert.match(opened.content[0].text, /Fixture shop/);
+  // The trace says where the call's time went; the start was not waited for.
+  const line = JSON.parse(readFileSync(trace, "utf8").trim().split("\n").at(-1));
+  assert.ok(line.ms >= 0 && line.chars > 0 && line.settle >= 0, JSON.stringify(line));
+  assert.ok((line.chrome ?? 0) < 300, `waited ${line.chrome} ms for Chrome`);
+  await mcp.close();
+  assert.equal(existsSync(join(profile, "DevToolsActivePort")), false, "Chrome was left running");
+  await site.stop();
+  removeProfile(profile);
+});
+
+test("--no-warm starts no Chrome until the first call; a server closed while Chrome starts leaves none", { skip: chrome === null ? "no Chrome installed" : false }, async () => {
+  const profile = tempProfile();
+  const cold = client(profile, ["--no-warm"]);
+  await cold.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  await new Promise((done) => setTimeout(done, 1500));
+  assert.equal(existsSync(join(profile, "DevToolsActivePort")), false);
+  await cold.close();
+  // Closed at once, while Chrome is still starting.
+  const quick = client(profile);
+  await quick.close();
+  await new Promise((done) => setTimeout(done, 1000));
+  assert.equal(existsSync(join(profile, "DevToolsActivePort")), false, "Chrome was left running");
+  // No Chrome process uses the profile any more.
+  if (process.platform !== "win32") assert.equal(spawnSync("pgrep", ["-f", `user-data-dir=${profile}`]).status, 1, "a Chrome process still uses the profile");
   removeProfile(profile);
 });
 

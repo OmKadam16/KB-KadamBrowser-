@@ -14,7 +14,13 @@ export const chrome = findChrome();
 /** Serves test/fixtures on a free port; resolves to its origin and a stop function. */
 export async function serveFixtures() {
   const server = createServer((request, response) => {
-    const path = new URL(request.url ?? "/", "http://x").pathname;
+    const url = new URL(request.url ?? "/", "http://x");
+    const path = url.pathname;
+    // /slow?ms=4000: answers after a while (a picture that takes long to come).
+    if (path === "/slow") {
+      setTimeout(() => response.writeHead(200, { "content-type": "image/gif" }).end(Buffer.from("R0lGODlhAQABAAAAACw=", "base64")), Number(url.searchParams.get("ms") ?? 3000));
+      return;
+    }
     const file = join(FIXTURES, path === "/" ? "index.html" : path.slice(1));
     if (!file.startsWith(FIXTURES) || !existsSync(file)) {
       response.writeHead(404, { "content-type": "text/html" }).end("<title>Not found</title><h1>Not found</h1>");

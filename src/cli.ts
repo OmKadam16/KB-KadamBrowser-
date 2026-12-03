@@ -29,7 +29,8 @@ const option = (name: string): string | undefined => {
 if (flag("--help") || flag("-h")) {
   process.stdout.write(`kadam-browse ${VERSION}: any website for a few tokens a step (MCP over stdio)
 
-  kadam-browse [--headless] [--profile <dir>]   serve MCP over stdio
+  kadam-browse [--headless] [--profile <dir>]   serve MCP over stdio; Chrome starts at once, with no
+                                                 window until the first call (--no-warm: at the first call)
   kadam-browse --attach [<folder>]               use your own running Chrome instead; first turn on
                                                  remote debugging at chrome://inspect/#remote-debugging
   kadam-browse try <url> ["click b3; ..."]      open a page and run steps once
@@ -54,6 +55,7 @@ if (attachAt !== -1) {
   attach = resolve(withFolder ? next : everydayChromeFolder());
   args.splice(attachAt, withFolder ? 2 : 1);
 }
+const warm = !flag("--no-warm") && process.env.KADAM_BROWSE_WARM !== "0";
 const headless = flag("--headless") || process.env.KADAM_BROWSE_HEADLESS === "1";
 const profile = resolve(option("--profile") ?? defaultProfile());
 const chrome = findChrome() ?? (attach !== undefined ? "" : null);
@@ -73,5 +75,5 @@ if (args[0] === "try") {
   process.exit(0);
 }
 
-await serve({ chrome, profile, headless, attach });
+await serve({ chrome, profile, headless, attach, warm });
 process.exit(0);

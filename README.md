@@ -64,7 +64,15 @@ args = ["/full/path/to/kadam-browse/dist/cli.js"]
 - `--headless`: no window (for tests and CI). `KADAM_BROWSE_HEADLESS=1` does
   the same.
 - `--profile <folder>`: use another profile folder.
+- `--no-warm` (or `KADAM_BROWSE_WARM=0`): start Chrome at the first call. By
+  default Chrome starts as soon as the server does, while the model is still
+  writing its first call, so that call does not wait 0.5–2.5 seconds for it.
+  With a window, Chrome starts with no window; the first call opens one. It
+  closes with the server, as before.
 - `KADAM_CHROME=<path>`: the browser to use, when it is not in a usual place.
+- `KADAM_BROWSE_TRACE=<file>`: add a line to the file for each call, with its
+  milliseconds and where they went (`chrome`, `navigate`, `settle`,
+  `outline`, `snapshot`) and the characters of its answer. The benchmark uses it.
 
 Try it once from a shell, without an agent:
 
@@ -104,6 +112,10 @@ Frames are used like the page: a frame from the same site is listed in place,
 and a frame from another site (a cookie banner, an embedded form) is entered
 and its things get handles too (`frame "SP Consent Message" from
 cdn.privacy-mgmt.com: b10 "Accept and Continue"`).
+
+A step's answer comes once the page's text is there: the document parsed,
+its scripts, styles and requests for data done, and nothing changing for a
+third of a second. Pictures and fonts still loading are not waited for.
 
 Text a page changes by itself (a clock, a counter, a live price) is learned
 when the page keeps changing after it has loaded, and is then left out of what
@@ -184,7 +196,15 @@ To turn it off again, turn off the switch at `chrome://inspect/#remote-debugging
 ```bash
 npm test          # pure tests, plus a headless Chrome on local pages
 npm run bench     # real public sites; writes bench/BROWSE-RESULTS.md
+node bench/claude-ab.mjs --only browse,playwright,none --prompt both --reps 2
+                  # real Claude; writes bench/CLAUDE-AB.md
 ```
+
+`claude-ab` runs each arm with Claude Code's own system prompt (as users run
+it) and, with `--prompt lean`, with the same short system prompt for every
+arm, where what is left is mostly the browser tool. Its `none` arm has no
+tools, so "tool adds" (an arm's tokens minus `none`'s on the same task) is
+what the browser tool itself costs.
 
 The Chrome tests are skipped when no Chrome is installed. The benchmark needs
 the network and uses Playwright (a dev dependency) only to measure the

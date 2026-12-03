@@ -7,10 +7,19 @@
 //   screens      Playwright's MCP server in screenshot mode (--caps vision, no tree after
 //                each step): pictures and clicks by position, the way Claude in Chrome works
 //   browse       Kadam browse (outline, then only what changed)
+//   none         no tools at all: one request of the harness alone (Say OK), to subtract
+//
+// --prompt default   Claude Code's own system prompt (about 3,300 tokens a request), as users run it
+// --prompt lean      the same short system prompt for every arm (--system-prompt), so what is left
+//                    is mostly the browser tool: its definitions and its answers
+// --prompt both      both, reported side by side
+// Each row also has the run's wall seconds, the model's own seconds (Claude Code's
+// duration_api_ms) and, for browse, browse's own seconds from KADAM_BROWSE_TRACE.
 //
 //   node bench/claude-ab.mjs [--model sonnet] [--only browse,alone] [--tasks 1,3] [--reps 2]
 //   node bench/claude-ab.mjs --only browse --rows browse.json     (one arm, rows only)
 //   node bench/claude-ab.mjs --report alone.json,playwright.json,browse.json
+//   node bench/claude-ab.mjs --only browse --as browse-before --browse-cli /old/dist/cli.js --rows before.json
 //
 // Needs `claude` signed in (claude auth login). Playwright's MCP is used only
 // if it is already on disk (an npx cache, or PLAYWRIGHT_MCP=/path/to/cli.js);
@@ -32,10 +41,15 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => { const index = args.indexOf(name); return index === -1 ? fallback : args[index + 1]; };
 const MODEL = option("--model", "sonnet");
 const ONLY = option("--only", "alone,playwright,screens,browse").split(",");
+const ARMS = ["none", "alone", "playwright", "screens", "browse"];
 const PICK = option("--tasks", "");
 const REPS = Number(option("--reps", "1"));
 const ROWS = option("--rows", "");
 const REPORT = option("--report", "");
+const PROMPTS = option("--prompt", "default") === "both" ? ["default", "lean"] : [option("--prompt", "default")];
+const AS = option("--as", "");
+const BROWSE_CLI = option("--browse-cli", CLI);
+const LEAN = "You answer questions using the tools you have. Be brief.";
 
 // `check` says whether the answer is right (Hacker News and GitHub change by the minute, so only the shape is checked).
 const TASKS = [
@@ -61,11 +75,12 @@ function playwrightCli() {
   return null;
 }
 
-function arm(name, profile) {
+function arm(name, profile, trace) {
   const chrome = findChrome();
+  if (name === "none") return { tools: "", allowed: "", servers: {} };
   if (name === "alone") return { tools: "WebFetch", allowed: "WebFetch", servers: {} };
   if (name === "browse") {
-    return { tools: "", allowed: "mcp__kadam-browse", servers: { "kadam-browse": { command: process.execPath, args: [CLI, "--headless", "--profile", profile] } } };
+    return { tools: "", allowed: "mcp__kadam-browse", servers: { "kadam-browse": { command: process.execPath, args: [BROWSE_CLI, "--headless", "--profile", profile], env: { KADAM_BROWSE_TRACE: trace } } } };
   }
   const cli = playwrightCli();
   if (cli === null) return null;
@@ -73,11 +88,12 @@ function arm(name, profile) {
   return { tools: "", allowed: "mcp__playwright", servers: { playwright: { command: process.execPath, args: [cli, "--headless", "--isolated", "--executable-path", chrome, ...vision] } } };
 }
 
-function run(prompt, setup, work) {
+function run(prompt, setup, work, mode) {
   const config = join(work, "mcp.json");
   writeFileSync(config, JSON.stringify({ mcpServers: setup.servers }));
   const argv = ["-p", prompt, "--model", MODEL, "--output-format", "json", "--no-session-persistence",
-    "--strict-mcp-config", "--mcp-config", config, "--tools", setup.tools, "--allowedTools", setup.allowed];
+    "--strict-mcp-config", "--mcp-config", config, "--tools", setup.tools, ...(setup.allowed !== "" ? ["--allowedTools", setup.allowed] : []),
+    ...(mode === "lean" ? ["--system-prompt", LEAN] : [])];
   return new Promise((resolve) => {
     const child = spawn("claude", argv, { cwd: work, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
@@ -101,34 +117,40 @@ const tokensOf = (result) => {
     if (model.includes(MODEL)) continue;
     side += (use.inputTokens ?? 0) + (use.cacheReadInputTokens ?? 0) + (use.cacheCreationInputTokens ?? 0) + (use.outputTokens ?? 0);
   }
-  return { input, output: usage.output_tokens ?? 0, side, cost: result.total_cost_usd ?? 0, turns: result.num_turns ?? 0 };
+  return { input, output: usage.output_tokens ?? 0, side, cost: result.total_cost_usd ?? 0, turns: result.num_turns ?? 0, modelSeconds: (result.duration_api_ms ?? 0) / 1000 };
 };
 
 const rows = REPORT !== "" ? REPORT.split(",").flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : [];
 // Saved runs are scored again with today's checks.
 for (const row of rows) { const task = TASKS.find((candidate) => candidate.name === row.task); if (task !== undefined && !row.failed) row.right = task.check.test(row.answer); }
-for (const name of REPORT !== "" ? [] : ["alone", "playwright", "screens", "browse"].filter((arm) => ONLY.includes(arm))) {
-  for (const [rep, task] of [{ name: "(just say OK)", prompt: "Say OK.", fixed: true }, ...TASKS.flatMap((task) => Array.from({ length: REPS }, () => task))].entries()) {
+for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter((arm) => ONLY.includes(arm))) {
+  // With no tools, a web task makes the model write out a pretend tool call: only its fixed cost is measured.
+  const ok = { name: "(just say OK)", prompt: "Say OK.", fixed: true };
+  for (const task of name === "none" ? [ok, ok] : [ok, ...TASKS.flatMap((task) => Array.from({ length: REPS }, () => task))]) {
     const work = mkdtempSync(join(tmpdir(), "kadam-ab-"));
-    const setup = arm(name, join(work, "profile"));
+    const trace = join(work, "trace.jsonl");
+    const setup = arm(name, join(work, "profile"), trace);
     if (setup === null) { process.stderr.write(`${name}: Playwright's MCP is not on disk; skipped\n`); break; }
-    process.stderr.write(`${name} / ${task.name} ... `);
+    const label = AS !== "" ? AS : name;
+    process.stderr.write(`${mode} / ${label} / ${task.name} ... `);
     const started = Date.now();
-    const result = await run(task.fixed ? task.prompt : task.prompt + SUFFIX, setup, work);
-    const seconds = Math.round((Date.now() - started) / 1000);
+    const result = await run(task.fixed ? task.prompt : task.prompt + SUFFIX, setup, work, mode);
+    const seconds = (Date.now() - started) / 1000;
+    // browse's own time: the calls' milliseconds, from its trace.
+    let browseSeconds = null;
+    if (existsSync(trace)) browseSeconds = readFileSync(trace, "utf8").trim().split("\n").filter(Boolean).reduce((sum, line) => sum + JSON.parse(line).ms, 0) / 1000;
     try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Chrome may still be writing */ }
     if (result.error !== undefined || result.is_error) {
       const why = result.error ?? String(result.result ?? result.terminal_reason);
       process.stderr.write(`failed: ${why}\n`);
       if (/authenticate|OAuth|log ?in/i.test(why)) { console.error("claude is not signed in: run `claude auth login`, then run this again"); process.exit(1); }
-      rows.push({ arm: name, task: task.name, failed: why });
+      rows.push({ arm: label, mode, task: task.name, failed: why });
       continue;
     }
     const tokens = tokensOf(result);
-    process.stderr.write(`${tokens.input + tokens.output + tokens.side} tokens, ${tokens.turns} turns, $${tokens.cost.toFixed(3)} (${seconds}s)\n`);
+    process.stderr.write(`${tokens.input + tokens.output + tokens.side} tokens, ${tokens.turns} turns, $${tokens.cost.toFixed(3)} (${seconds.toFixed(1)}s, model ${tokens.modelSeconds.toFixed(1)}s${browseSeconds !== null ? `, browse ${browseSeconds.toFixed(1)}s` : ""})\n`);
     const answer = String(result.result ?? "").replace(/\s+/g, " ");
-    rows.push({ arm: name, task: task.name, answer: answer.slice(0, 160), right: task.fixed ? true : task.check.test(answer), seconds, ...tokens });
-    void rep;
+    rows.push({ arm: label, mode, task: task.name, answer: answer.slice(0, 160), right: task.fixed || name === "none" ? !!task.fixed : task.check.test(answer), seconds, browseSeconds, ...tokens });
   }
 }
 if (ROWS !== "") {
@@ -137,63 +159,78 @@ if (ROWS !== "") {
   process.exit(0);
 }
 
-const number = (value) => value.toLocaleString("en-US");
-const ARM = { alone: "Claude alone (WebFetch)", playwright: "Claude + Playwright MCP", screens: "Claude + screenshots (Chrome-style)", browse: "Claude + Kadam browse" };
+const number = (value) => Math.round(value).toLocaleString("en-US");
+const ARM = { none: "No tools (harness alone)", alone: "Claude alone (WebFetch)", playwright: "Claude + Playwright MCP", screens: "Claude + screenshots (Chrome-style)", "browse-before": "Kadam browse, before this round", browse: "Claude + Kadam browse" };
+const nameOf = (arm) => ARM[arm] ?? arm;
+for (const row of rows) row.mode ??= "default";
+const modes = ["default", "lean"].filter((mode) => rows.some((row) => row.mode === mode));
+const arms = [...ARMS.slice(0, 4), "browse-before", "browse", ...new Set(rows.map((row) => row.arm))].filter((arm, at, all) => all.indexOf(arm) === at && rows.some((row) => row.arm === arm));
+const web = (row) => row.task !== "(just say OK)";
+const avg = (list, key) => list.reduce((sum, row) => sum + (row[key] ?? 0), 0) / Math.max(1, list.length);
+const total = (row) => row.input + row.output + row.side;
 const lines = [
-  "# Real Claude, four ways",
+  "# Real Claude, several ways",
   "",
-  `Generated by \`node bench/claude-ab.mjs\` on ${new Date().toISOString().slice(0, 10)} with \`claude -p --model ${MODEL}\`. Every number is what Claude Code reported for the run: input tokens (new, cached-write and cached-read, summed over every request of the run), output tokens, tokens of other models used on the side (WebFetch reads pages with a small model) and the cost in dollars.`,
+  `Generated by \`node bench/claude-ab.mjs\` on ${new Date().toISOString().slice(0, 10)} with \`claude -p --model ${MODEL}\`. Every number is what Claude Code reported for the run: input tokens (new, cached-write and cached-read, summed over every request of the run), output tokens, tokens of other models used on the side (WebFetch reads pages with a small model) and the cost in dollars. Seconds are the run's wall time; \"model\" is the part Claude Code spent waiting on the model (duration_api_ms); \"browse\" is the part browse spent in its own calls (from its trace).`,
+  "",
+  "Two ways to run each arm:",
+  "",
+  "- **Default prompt**: Claude Code as users run it, with its own system prompt (about 3,300 tokens, sent and cached on every request). That prompt is the same for every arm and is most of a short task's tokens, so it caps how far apart the arms can be.",
+  `- **Lean prompt**: every arm gets the same short system prompt (\`--system-prompt "${LEAN}"\`). What is left is mostly the browser tool's definitions and its answers. **Tool adds** = the arm's tokens on a task minus, for each of its requests (turns), the tokens of one request of the same harness with no tools (\`none\`, \`Say OK.\`). It is what the browser tool brings: its definitions and answers, the task's words and Claude's replies, and Claude Code's own text for using tools (about 480 tokens a request with any tool at all).`,
   "",
   "- **Claude alone**: only Claude Code's own `WebFetch` tool. It reads pages as text and cannot click or type.",
   "- **Claude + Playwright MCP**: Playwright's MCP server, which answers each step with the page's accessibility tree.",
-  "- **Claude + screenshots (Chrome-style)**: Playwright's MCP server in screenshot mode (`--caps vision --snapshot-mode none`): Claude looks at pictures and clicks by position, and can still ask for the page's tree. This is how Claude in Chrome works (screenshots, clicks by position, `read_page`), without driving the user's own Chrome.",
+  "- **Claude + screenshots (Chrome-style)**: Playwright's MCP server in screenshot mode (`--caps vision --snapshot-mode none`).",
   "- **Claude + Kadam browse**: this package.",
   "",
-  "Claude alone costs about as much as browse in dollars, though it uses more tokens, because WebFetch has a small, cheap model read each page and hands Claude a summary. It cannot click or type, so it could not do TodoMVC, and it found the late text only because that text is already hidden in the page's HTML.",
-  "",
-  "The `Say OK.` runs do no web work: they show the fixed cost of the system prompt and that setup's tool definitions.",
-  "",
-  "## Per task (average of the runs; right = answers that were correct)",
-  "",
-  "| Task | " + Object.values(ARM).join(" | ") + " |",
-  "|---|" + Object.keys(ARM).map(() => "---:").join("|") + "|",
-  ...[...new Set(rows.filter((row) => row.task !== "(just say OK)").map((row) => row.task))].map((task) => "| " + task + " | " + Object.keys(ARM).map((name) => {
-    const mine = rows.filter((row) => row.arm === name && row.task === task);
-    const done = mine.filter((row) => !row.failed);
-    if (mine.length === 0) return "";
-    if (done.length === 0) return `failed ×${mine.length}`;
-    const tokens = Math.round(done.reduce((sum, row) => sum + row.input + row.output + row.side, 0) / done.length);
-    const cost = done.reduce((sum, row) => sum + row.cost, 0) / done.length;
-    return `${number(tokens)} tokens, $${cost.toFixed(3)}, ${done.filter((row) => row.right).length}/${mine.length} right`;
-  }).join(" | ") + " |"),
-  "",
-  "## Totals for the web tasks",
-  "",
-  "| Setup | Runs | Right | Turns (avg) | All tokens | Cost |",
-  "|---|---:|---:|---:|---:|---:|",
 ];
-const totals = {};
-for (const name of Object.keys(ARM)) {
-  const all = rows.filter((row) => row.arm === name && row.task !== "(just say OK)");
-  const mine = all.filter((row) => !row.failed);
-  if (all.length === 0) continue;
-  const sum = (key) => mine.reduce((total, row) => total + row[key], 0);
-  totals[name] = { tokens: sum("input") + sum("output") + sum("side"), cost: sum("cost"), runs: all.length, right: mine.filter((row) => row.right).length };
-  lines.push(`| ${ARM[name]} | ${all.length} | ${totals[name].right} | ${(sum("turns") / Math.max(1, mine.length)).toFixed(1)} | ${number(totals[name].tokens)} | $${totals[name].cost.toFixed(2)} |`);
-}
-lines.push("");
-if (totals.browse) {
-  for (const name of ["screens", "alone", "playwright"]) {
-    if (!totals[name]) continue;
-    const saved = Math.round((1 - totals.browse.cost / totals[name].cost) * 100);
-    lines.push(`${ARM[name]} used ${(totals[name].tokens / totals.browse.tokens).toFixed(1)}× the tokens and ${(totals[name].cost / totals.browse.cost).toFixed(1)}× the dollars of Kadam browse (browse: ${Math.round((1 - totals.browse.tokens / totals[name].tokens) * 100)}% fewer tokens, ${saved >= 0 ? `${saved}% less` : `${-saved}% more`} cost); right answers: browse ${totals.browse.right}, ${ARM[name]} ${totals[name].right}.`, "");
+for (const mode of modes) {
+  const mine = rows.filter((row) => row.mode === mode);
+  const noneOk = mine.filter((row) => row.arm === "none" && !row.failed);
+  const floor = noneOk.length > 0 ? avg(noneOk.map((row) => ({ t: total(row) })), "t") : null;
+  const adds = (row) => total(row) - row.turns * floor;
+  lines.push(`## ${mode === "lean" ? "Lean prompt (same short system prompt for every arm)" : "Default prompt (Claude Code's own system prompt)"}`, "");
+  const ok = mine.filter((row) => row.task === "(just say OK)" && !row.failed);
+  if (ok.length > 0) lines.push("Fixed cost of one request (`Say OK.`): " + arms.filter((arm) => ok.some((row) => row.arm === arm)).map((arm) => `${nameOf(arm)} ${number(avg(ok.filter((row) => row.arm === arm), "input") + avg(ok.filter((row) => row.arm === arm), "output"))} tokens`).join("; ") + ".", "");
+  const shown = arms.filter((arm) => arm !== "none" && mine.some((row) => row.arm === arm && web(row)));
+  lines.push("| Task | " + shown.map(nameOf).join(" | ") + " |", "|---|" + shown.map(() => "---:").join("|") + "|");
+  for (const task of [...new Set(mine.filter(web).map((row) => row.task))]) {
+    lines.push("| " + task + " | " + shown.map((arm) => {
+      const all = mine.filter((row) => row.arm === arm && row.task === task);
+      const done = all.filter((row) => !row.failed);
+      if (all.length === 0) return "";
+      if (done.length === 0) return `failed ×${all.length}`;
+      const added = floor !== null ? `, tool adds ${number(avg(done.map((row) => ({ t: adds(row) })), "t"))}` : "";
+      return `${number(avg(done.map((row) => ({ t: total(row) })), "t"))} tokens${added}, $${avg(done, "cost").toFixed(4)}, ${avg(done, "seconds").toFixed(1)} s, ${avg(done, "turns").toFixed(1)} turns, ${done.filter((row) => row.right).length}/${all.length} right`;
+    }).join(" | ") + " |");
+  }
+  lines.push("", "| Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+  const sums = {};
+  for (const arm of arms) {
+    const all = mine.filter((row) => row.arm === arm && web(row));
+    const done = all.filter((row) => !row.failed);
+    if (all.length === 0 || arm === "none") continue;
+    const tokens = done.reduce((sum, row) => sum + total(row), 0);
+    const added = arm === "none" || floor === null ? null : done.reduce((sum, row) => sum + adds(row), 0);
+    sums[arm] = { tokens, adds: added, cost: done.reduce((sum, row) => sum + row.cost, 0), right: done.filter((row) => row.right).length, seconds: avg(done, "seconds") };
+    const browse = done.some((row) => row.browseSeconds !== null && row.browseSeconds !== undefined) ? avg(done, "browseSeconds").toFixed(1) : "";
+    lines.push(`| ${nameOf(arm)} | ${all.length} | ${arm === "none" ? "—" : sums[arm].right} | ${avg(done, "turns").toFixed(1)} | ${number(tokens)} | ${added === null ? "" : number(added)} | $${sums[arm].cost.toFixed(3)} | ${sums[arm].seconds.toFixed(1)} | ${done.some((row) => row.modelSeconds) ? avg(done, "modelSeconds").toFixed(1) : ""} | ${browse} |`);
+  }
+  lines.push("");
+  if (sums.browse) {
+    for (const arm of ["browse-before", "screens", "alone", "playwright"]) {
+      if (!sums[arm]) continue;
+      const parts = [`${(sums[arm].tokens / sums.browse.tokens).toFixed(1)}× the tokens`, `${(sums[arm].cost / sums.browse.cost).toFixed(1)}× the dollars`, `${(sums[arm].seconds / sums.browse.seconds).toFixed(1)}× the seconds`];
+      if (sums[arm].adds !== null && sums.browse.adds !== null && sums.browse.adds > 0) parts.push(`${(sums[arm].adds / sums.browse.adds).toFixed(1)}× the tokens the tool adds`);
+      lines.push(`${nameOf(arm)}: ${parts.join(", ")} of Kadam browse; right answers ${sums[arm].right} against browse's ${sums.browse.right}.`, "");
+    }
   }
 }
-lines.push("## Every run", "", "| Setup | Task | Right | Turns | Input tokens | Output | Side models | Cost | Seconds | Answer |", "|---|---|:-:|---:|---:|---:|---:|---:|---:|---|");
+lines.push("## Every run", "", "| Prompt | Setup | Task | Right | Turns | Input tokens | Output | Side models | Cost | Seconds | Model s | Browse s | Answer |", "|---|---|---|:-:|---:|---:|---:|---:|---:|---:|---:|---:|---|");
 for (const row of rows) {
   lines.push(row.failed
-    ? `| ${ARM[row.arm]} | ${row.task} | no | | | | | | | failed: ${row.failed.replace(/\|/g, "/").slice(0, 100)} |`
-    : `| ${ARM[row.arm]} | ${row.task} | ${row.right ? "yes" : "no"} | ${row.turns} | ${number(row.input)} | ${number(row.output)} | ${number(row.side)} | $${row.cost.toFixed(3)} | ${row.seconds} | ${row.answer.replace(/\|/g, "/")} |`);
+    ? `| ${row.mode} | ${nameOf(row.arm)} | ${row.task} | no | | | | | | | | | failed: ${row.failed.replace(/\|/g, "/").slice(0, 100)} |`
+    : `| ${row.mode} | ${nameOf(row.arm)} | ${row.task} | ${row.arm === "none" ? "—" : row.right ? "yes" : "no"} | ${row.turns} | ${number(row.input)} | ${number(row.output)} | ${number(row.side)} | $${row.cost.toFixed(4)} | ${Number(row.seconds).toFixed(1)} | ${row.modelSeconds ? row.modelSeconds.toFixed(1) : ""} | ${row.browseSeconds != null ? row.browseSeconds.toFixed(1) : ""} | ${row.answer.replace(/\|/g, "/")} |`);
 }
 lines.push("");
 writeFileSync(join(HERE, "CLAUDE-AB.md"), lines.join("\n"));

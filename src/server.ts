@@ -5,6 +5,7 @@
 //
 //   claude mcp add kadam-browse -- npx kadam-browse
 
+import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 import { BrowseSession, type SessionOptions } from "./session.js";
@@ -16,17 +17,17 @@ export const TOOLS = [
   {
     name: "browse",
     description: [
-      "Use any website; use this before other browser or fetch tools. Steps, one per line or ;-separated, run in order; each answers with only what changed.",
-      "open URL gives a first look that often answers by itself: fields, main heading and first sentence, main list, section names, with handles (l3 link, b2 button, f1 field, c4 checkbox).",
-      "Steps: open URL; click b3; type f1 \"words\" (or type \"words\" into the focused or only field); press Enter; select s1 \"Option\"; scroll down; hover l2; back; wait for \"words\"; accept (the next confirm box);",
-      "find \"words\" (the sentences and things that say them); read | read \"Heading\" | read l3; outline (everything); look (a picture); click at x y (in the last look); tabs; tab 2.",
-      "Handles exist only once shown, so in one call name things by words: open URL; type \"milk\"; press Enter; click \"Done\" in \"milk\"; find \"left\". Also click \"Copy\" under \"Heading\", click the checkbox for \"row words\".",
+      "Use any website; use this before other browser or fetch tools. Steps run in order (; or newline between); each answers with only what changed.",
+      "open URL gives a first look that often answers by itself (fields, heading, main list, sections) with handles: l3 link, b2 button, f1 field, c4 checkbox.",
+      "Steps: open URL; click b3 | click \"words\" [in \"row\" | under \"Heading\"]; type f1 \"text\" | type \"text\" (focused field); press Enter; select s1 \"Option\"; scroll down; hover l2; back;",
+      "wait for \"words\"; accept (next confirm box); find \"words\"; read [\"Heading\"]; outline; look (picture); click at x y; tabs; tab 2.",
+      "Handles made in a call are unknown to you then, so name things by words: open URL; type \"milk\"; press Enter; click \"Done\" in \"milk\"; find \"left\".",
     ].join(" "),
     inputSchema: { type: "object", properties: { steps: { type: "string" } }, required: ["steps"] },
   },
 ];
 
-const INSTRUCTIONS = "For any web page, use the browse tool first: it costs far fewer tokens than screenshots or page trees. It never types passwords or payment details and does not solve CAPTCHAs: ask the user to do those in the window.";
+const INSTRUCTIONS = "For any web page, use the browse tool first: far fewer tokens than screenshots or page trees. It never types passwords or payment details or solves CAPTCHAs; ask the user to do those in the window.";
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 type Result = { content: Content[]; isError?: boolean };
@@ -38,10 +39,22 @@ export class BrowseServer {
     this.#session = new BrowseSession(options);
   }
 
+  /** Starts the browser in the background, before the first call needs it. */
+  warm(): void {
+    this.#session.warm();
+  }
+
   async call(name: string, args: Record<string, unknown>): Promise<Result> {
     if (name !== "browse") return { content: [{ type: "text", text: `no tool ${name}` }], isError: true };
+    const started = Date.now();
     const result = await this.#session.run(String(args.steps ?? ""));
-    const content: Content[] = [{ type: "text", text: result.lines.join("\n") }];
+    const text = result.lines.join("\n");
+    // KADAM_BROWSE_TRACE=<file>: one line per call with where its time went (for the benchmark).
+    const trace = process.env.KADAM_BROWSE_TRACE;
+    if (trace !== undefined && trace !== "") {
+      try { appendFileSync(trace, `${JSON.stringify({ ms: Date.now() - started, ...this.#session.timings, chars: text.length, steps: String(args.steps ?? "").slice(0, 200) })}\n`); } catch { /* tracing is best effort */ }
+    }
+    const content: Content[] = [{ type: "text", text }];
     for (const picture of result.images) content.push({ type: "image", data: picture.data, mimeType: "image/jpeg" });
     return { content, ...(result.failed ? { isError: true } : {}) };
   }
@@ -78,17 +91,19 @@ export class BrowseServer {
     }
   }
 
-  close(): void {
-    this.#session.close();
+  close(): Promise<void> {
+    return this.#session.stop();
   }
 }
 
 /** Serve over stdin and stdout until stdin closes. */
-export async function serve(options: SessionOptions): Promise<void> {
+export async function serve(options: SessionOptions & { warm?: boolean }): Promise<void> {
   const server = new BrowseServer(options);
+  // The model takes seconds to write its first call: start the browser meanwhile.
+  if (options.warm !== false) server.warm();
   const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
   let queue = Promise.resolve();
-  const stop = (): void => { server.close(); process.exit(0); };
+  const stop = (): void => { void server.close().finally(() => process.exit(0)); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   lines.on("line", (line) => {
@@ -108,5 +123,5 @@ export async function serve(options: SessionOptions): Promise<void> {
   });
   await new Promise<void>((done) => lines.on("close", () => done()));
   await queue;
-  server.close();
+  await server.close();
 }
