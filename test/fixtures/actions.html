@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Actions</title>
+<style>
+  #menu .items { display: none } #menu:hover .items { display: block }
+  .card { padding: 8px; border: 1px solid #999; width: 120px; margin: 4px; cursor: grab }
+  .zone { min-height: 60px; width: 200px; border: 2px dashed #888; display: inline-block; vertical-align: top; margin: 4px }
+</style></head>
+<body>
+<main>
+<h1>Actions</h1>
+<nav id="menu" aria-label="Products"><button type="button">Products</button><div class="items"><a href="#laptops">Laptops</a> <a href="#phones">Phones</a></div></nav>
+<p><button type="button" id="twice">Open twice</button> <span id="twice-out"></span></p>
+<p><span id="row" tabindex="0">A row with a menu</span> <span id="ctx-out"></span></p>
+<section aria-label="Board">
+  <div class="zone" id="todo" aria-label="To do"><h2>To do</h2><div class="card" draggable="true" id="card">Write report</div></div>
+  <div class="zone" id="done" aria-label="Done"><h2>Done</h2></div>
+</section>
+<p id="board-out"></p>
+<p><button type="button" id="ask">Delete account</button> <button type="button" id="name">Say your name</button> <span id="dialog-out"></span></p>
+<p><button type="button" id="logs">Write to the console</button></p>
+<p><button type="button" id="ping">Ping the server</button> <span id="ping-out"></span></p>
+<p><button type="button" id="load">Load the report</button> <span id="load-out"></span></p>
+<p>Width: <span id="width"></span></p>
+<p><label for="keys">Shortcut box</label> <input id="keys"> <span id="key-out"></span></p>
+<p><a href="docs.html" target="_blank">Docs in a new tab</a> <a href="docs.html">Docs here</a></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$("twice").ondblclick = () => { $("twice-out").textContent = "opened twice"; };
+$("row").oncontextmenu = (event) => { event.preventDefault(); $("ctx-out").textContent = "row menu opened"; };
+$("card").ondragstart = (event) => event.dataTransfer.setData("text/plain", "card");
+for (const zone of [$("todo"), $("done")]) {
+  zone.ondragover = (event) => event.preventDefault();
+  zone.ondrop = (event) => { event.preventDefault(); zone.appendChild($("card")); $("board-out").textContent = "Write report is in " + zone.getAttribute("aria-label"); };
+}
+$("ask").onclick = () => { $("dialog-out").textContent = confirm("Delete the account?") ? "account deleted" : "kept the account"; };
+$("name").onclick = () => { const name = prompt("Your name?"); $("dialog-out").textContent = name ? "Hello, " + name : "no name given"; };
+$("logs").onclick = () => { console.log("saved draft 3"); console.error("could not reach the printer"); };
+$("ping").onclick = async () => { const answer = await (await fetch("/api/ping")).json(); $("ping-out").textContent = answer.pong ? "pong" : "no answer"; };
+$("load").onclick = () => { $("load-out").textContent = "Loading…"; setTimeout(() => { $("load-out").textContent = "Report: 42 rows"; }, 800); };
+const width = () => { $("width").textContent = String(innerWidth); };
+addEventListener("resize", width); width();
+$("keys").onkeydown = (event) => { if (event.key === "Escape") $("key-out").textContent = "Escape pressed"; };
+</script>
+</body></html>

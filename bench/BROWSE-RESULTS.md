@@ -10,27 +10,27 @@ Three ways to do the same task, on the same page states:
 
 An action is a step that does something (open, click, type, press, select, wait); reading, finding and looking cost the tree way nothing more, since it already has the whole tree. So the two other columns are the least those ways can cost; real agents using them also take more turns (one action per tool call), and every turn sends the conversation again.
 
-Tokens are estimated with the rule in `bench/run.mjs` (no API key used). The `browse` tool's definition, sent with every request, is about 311 tokens and is not counted above.
+Tokens are estimated with the rule in `bench/run.mjs` (no API key used). The `browse` tool's definition, sent with every request, is about 150 tokens and is not counted above.
 
 | Task | Done | Calls | Actions | browse | tree | screenshots | less than tree | less than screenshots |
 |---|:-:|---:|---:|---:|---:|---:|---:|---:|
-| Wikipedia: search for Grace Hopper, when she retired | yes | 2 | 3 | 769 | 76,190 | 4,472 | 99% | 83% |
-| MDN: Array.map, its syntax | yes | 1 | 1 | 307 | 12,169 | 1,584 | 97% | 81% |
-| Python docs: home, library index, json, what sort_keys does | yes | 1 | 3 | 414 | 36,996 | 4,480 | 99% | 91% |
-| Hacker News: the newest story | yes | 2 | 2 | 460 | 21,014 | 2,850 | 98% | 84% |
-| GitHub: nodejs/node, its issues, how many are open | yes | 3 | 2 | 484 | 36,242 | 2,880 | 99% | 83% |
-| Books to Scrape: a book's price | yes | 1 | 2 | 217 | 6,104 | 2,924 | 96% | 93% |
-| TodoMVC: add two todos, complete one | yes | 1 | 6 | 468 | 1,812 | 8,550 | 74% | 95% |
-| httpbin: fill and send an order form | yes | 1 | 5 | 219 | 2,218 | 7,137 | 90% | 97% |
-| the-internet: wait for text that loads late | yes | 1 | 3 | 198 | 693 | 4,275 | 71% | 95% |
-| the-internet: a dropdown and checkboxes | yes | 2 | 4 | 355 | 907 | 5,700 | 61% | 94% |
-| the-internet: a confirm box | yes | 1 | 2 | 194 | 573 | 2,850 | 66% | 93% |
-| the-internet: a rich text editor in a frame | yes | 1 | 1 | 293 | 507 | 1,425 | 42% | 79% |
-| BBC News: a cookie dialog in a frame from another site, then the top story | yes | 2 | 2 | 588 | 17,795 | 2,850 | 97% | 79% |
-| OpenStreetMap (a canvas): look, then click on the map | yes | 2 | 2 | 603 | 2,178 | 2,850 | 72% | 79% |
-| **All** | | 21 | 38 | **5,569** | 215,398 | 54,827 | **97%** (38.7×) | **90%** (9.8×) |
+| Wikipedia: search for Grace Hopper, when she retired | yes | 2 | 3 | 750 | 76,278 | 4,472 | 99% | 83% |
+| MDN: Array.map, its syntax | yes | 1 | 1 | 272 | 12,208 | 1,584 | 98% | 83% |
+| Python docs: home, library index, json, what sort_keys does | yes | 1 | 3 | 399 | 36,996 | 4,480 | 99% | 91% |
+| Hacker News: the newest story | yes | 2 | 2 | 421 | 21,009 | 2,850 | 98% | 85% |
+| GitHub: nodejs/node, its issues, how many are open | yes | 3 | 2 | 464 | 36,138 | 2,880 | 99% | 84% |
+| Books to Scrape: a book's price | yes | 1 | 2 | 203 | 6,104 | 2,924 | 97% | 93% |
+| TodoMVC: add two todos, complete one | yes | 1 | 6 | 452 | 1,812 | 8,550 | 75% | 95% |
+| httpbin: fill and send an order form | yes | 1 | 5 | 205 | 2,218 | 7,137 | 91% | 97% |
+| the-internet: wait for text that loads late | yes | 1 | 3 | 176 | 693 | 4,275 | 75% | 96% |
+| the-internet: a dropdown and checkboxes | yes | 2 | 4 | 317 | 907 | 5,700 | 65% | 94% |
+| the-internet: a confirm box | yes | 1 | 2 | 173 | 573 | 2,850 | 70% | 94% |
+| the-internet: a rich text editor in a frame | yes | 1 | 1 | 275 | 507 | 1,425 | 46% | 81% |
+| BBC News: a cookie dialog in a frame from another site, then the top story | yes | 2 | 2 | 584 | 18,297 | 2,850 | 97% | 80% |
+| OpenStreetMap (a canvas): look, then click on the map | yes | 2 | 2 | 573 | 2,178 | 2,850 | 74% | 80% |
+| **All** | | 21 | 38 | **5,264** | 215,918 | 54,827 | **98%** (41.0×) | **90%** (10.4×) |
 
-Per action on average: browse 147 tokens (its reads and finds included), tree 5,668, screenshots 1,443. Calls: browse 21, the other two at least 38 (one per action).
+Per action on average: browse 139 tokens (its reads and finds included), tree 5,682, screenshots 1,443. Calls: browse 21, the other two at least 38 (one per action).
 
 ## Each call
 
@@ -38,21 +38,20 @@ Per action on average: browse 147 tokens (its reads and finds included), tree 5,
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://en.wikipedia.org/wiki/Main_Page` | 1 | 312 | 12,065 | 1,425 |
-| `type "Search Wikipedia" "Grace Hopper"; press Enter; find "retired"` | 2 | 457 | 64,125 | 3,047 |
+| `open https://en.wikipedia.org/wiki/Main_Page` | 1 | 293 | 12,109 | 1,425 |
+| `type "Search Wikipedia" "Grace Hopper"; press Enter; find "retired"` | 2 | 457 | 64,169 | 3,047 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://en.wikipedia.org/wiki/Main_Page
 now at https://en.wikipedia.org/wiki/Main_Page "Wikipedia, the free encyclopedia"
 search: f1 "Search Wikipedia" [search] b2 "Search"
 # Welcome to Wikipedia
   "'Forever & Always' is a song by the American singer-songwriter Taylor Swift (pictured) from her second studio…"
-top: l1 "image Main Page" l11 "Wikipedia" l12 "free" l13 "anyone can edit" l14 "252,394" l15 "7,272,585" +1
+top: l1 "image Main Page" l11 "Wikipedia" l12 "free" l13 "anyone can edit" l14 "252,394" l15 "7,272,653" +1
 ## "From today's featured article" "Did you know ..." "Help us improve this article!" "In the news" "On this day" "Today's featured picture" "Other areas of Wikipedia" "Wikipedia's sister projects" "Wikipedia languages"
 parts: nav "Site" 1, nav "Personal tools" 3, nav "Namespaces" 2, nav "Views" 4, nav "Page tools" 1, nav "Appearance" 9 +1
-(257 more: find "words" or outline)
+(258 more: find "words" or outline)
 > type "Search Wikipedia" "Grace Hopper"
 appeared: o1 "Grace Hopper U.S. naval officer and com…" o2 "Grace Hopper Celebration of Women in Co…" o3 "Grace Hopper College College of Yale Un…" o4 "Grace Hopper (submarine communications…" o5 "Hopper (microarchitecture) (Redirected…" o6 "Grace Murray Hopper Award (Redirected f…" o7 "Gracehoper (2/3)" o8 "Topher Grace American actor (born 1978)" o9 "Grasshopper Club Zurich Swiss sports cl…" o10 "Grasshopper Common name for a group of…" +1 more
 f1 "Search Wikipedia": combobox, open, ="Grace Hopper"
@@ -72,12 +71,11 @@ text "On the retired list from December 31, 1966, to August 1, 1967, and from 19
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map; read Syntax` | 1 | 307 | 12,169 | 1,584 |
+| `open https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map; read Syntax` | 1 | 272 | 12,208 | 1,584 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map
 now at https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map "Array.prototype.map() - JavaScript | MDN"
 > read Syntax
 the section "Syntax":
@@ -105,12 +103,11 @@ A new array with each element being the result of the callback function.
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://docs.python.org/3/; click "Library reference"; click "json — JSON encoder and decoder"; find "sor` | 3 | 414 | 36,996 | 4,480 |
+| `open https://docs.python.org/3/; click "Library reference"; click "json — JSON encoder and decoder"; find "sor` | 3 | 399 | 36,996 | 4,480 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://docs.python.org/3/
 now at https://docs.python.org/3/ "Python 3.15.2 documentation"
 > click "Library reference"
 now at https://docs.python.org/3/library/index.html "The Python standard library — Python 3.15.2 documentation"
@@ -129,24 +126,22 @@ text "sort_keys (bool) – If True, dictionaries will be outputted sorted by key
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://news.ycombinator.com/` | 1 | 236 | 9,217 | 1,425 |
-| `click "new"` | 1 | 224 | 11,797 | 1,425 |
+| `open https://news.ycombinator.com/` | 1 | 219 | 9,208 | 1,425 |
+| `click "new"` | 1 | 202 | 11,801 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://news.ycombinator.com/
 now at https://news.ycombinator.com/ "Hacker News"
 fields: f1 "Search:"
-top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l4 "past" l5 "comments" l15 "11 hours ago" l16 "888 comments" l19 "zx2c4.com" +144
-list (30): l12 "NSA advises immediate transition to post-quantum cryptography" l18 "Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so…" l24 "What to Make of the NSA Advisory" l30 "The end of freelance web development" l36 "The E-ink Computing Challenge"
-(189 more: find "words" or outline)
-> click "new"
+top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l4 "past" l5 "comments" l15 "15 hours ago" l16 "992 comments" l19 "zx2c4.com" +153
+list (30): l12 "NSA advises immediate transition to post-quantum cryptography" l18 "Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so…" l24 "What to Make of the NSA Advisory" l30 "Agent harnesses need their eBPF" l36 "Only 22% of new sites run WordPress"
+(187 more: find "words" or outline)
 now at https://news.ycombinator.com/newest "New Links | Hacker News"
 fields: f1 "Search:"
-top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l5 "comments" l6 "ask" l201 "5 minutes ago" l204 "github.com/kiteretsu77" l206 "6 minutes ago" +133
-list (30): l198 "The New Science of Managing Agents" l203 "Use H.264 to decide which tokens of video diffusion condition can skip" l209 "Arcane Lantern" l215 "Beeswax 1.04: scheduled blocks and a lot of thoughts" l221 "MCP for AI Agents: Why your instructions probably never reach the mod…"
-(220 more: find "words" or outline)
+top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l5 "comments" l6 "ask" l198 "1 minute ago" l204 "1 minute ago" l210 "2 minutes ago" +132
+list (30): l196 "Ask HN: Why do so many pirates try to moralize their piracy" l201 "Freehand: The Bitter Lesson Comes to Agent Harnesses" l207 "Show HN: Advent Calendar filled by your friends" l213 "Java Hello World, Native Edition" l219 "Laravel in Go"
+(217 more: find "words" or outline)
 ```
 
 </details>
@@ -155,14 +150,13 @@ list (30): l198 "The New Science of Managing Agents" l203 "Use H.264 to decide w
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://github.com/nodejs/node` | 1 | 311 | 28,741 | 1,425 |
-| `click "Issues"` | 0 | 74 | 0 | 0 |
-| `click l8; find "Open"` | 1 | 99 | 7,501 | 1,455 |
+| `open https://github.com/nodejs/node` | 1 | 297 | 28,737 | 1,425 |
+| `click "Issues"` | 0 | 68 | 0 | 0 |
+| `click l8; find "Open"` | 1 | 99 | 7,401 | 1,455 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://github.com/nodejs/node
 now at https://github.com/nodejs/node "GitHub - nodejs/node: Node.js JavaScript runtime ✨🐢🚀✨ · GitHub"
 fields: f1 "Go to file" [combobox closed]
 # Node.js
@@ -171,12 +165,11 @@ top: l1 "Homepage" b5 "Search or jump to, type / to search" [closed] l3 "Sign in
 ## "Table of contents" "Support" "Release types" "Building Node.js" "Security" "Contributing to Node.js" "Current project team members" "License" "About" l491 "Releases" +3
 parts: nav "Global" 5, nav "Breadcrumbs" 2, nav "Repository" 7, nav "Repository files" 5, footer 1, nav "Footer" 9
 (540 more: find "words" or outline)
-> click "Issues"
 several things say "Issues": l8 in nav "Repository", l110 in "glossary.md"; use a handle, or click "Issues" in "words"
 > click l8
 now at https://github.com/nodejs/node/issues "Issues · nodejs/node · GitHub"
 > find "Open"
-l545 "Open 641 (641)" [current] under "Issues"
+l545 "Open 640 (640)" [current] under "Issues"
 text "is:issue state:open" under "Issues"
 ```
 
@@ -186,12 +179,11 @@ text "is:issue state:open" under "Issues"
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://books.toscrape.com/; click "Tipping the Velvet"; find "£"` | 2 | 217 | 6,104 | 2,924 |
+| `open https://books.toscrape.com/; click "Tipping the Velvet"; find "£"` | 2 | 203 | 6,104 | 2,924 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://books.toscrape.com/
 now at https://books.toscrape.com/ "All products | Books to Scrape - Sandbox"
 > click "Tipping the Velvet"
 now at https://books.toscrape.com/catalogue/tipping-the-velvet_999/index.html "Tipping the Velvet | Books to Scrape - Sandbox"
@@ -208,12 +200,11 @@ text "Tax | £0.00" under "Product Information"
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://demo.playwright.dev/todomvc/; type "What needs to be done?" "buy milk"; press Enter; type "What n` | 6 | 468 | 1,812 | 8,550 |
+| `open https://demo.playwright.dev/todomvc/; type "What needs to be done?" "buy milk"; press Enter; type "What n` | 6 | 452 | 1,812 | 8,550 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://demo.playwright.dev/todomvc/
 now at https://demo.playwright.dev/todomvc/#/ "React • TodoMVC"
 > type "What needs to be done?" "buy milk"
 f1 "What needs to be done?": ="buy milk"
@@ -245,12 +236,11 @@ parts: footer 2
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://httpbin.org/forms/post; type "Customer name:" "Ada"; click "Medium"; click "Onion"; click "Submit` | 5 | 219 | 2,218 | 7,137 |
+| `open https://httpbin.org/forms/post; type "Customer name:" "Ada"; click "Medium"; click "Onion"; click "Submit` | 5 | 205 | 2,218 | 7,137 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://httpbin.org/forms/post
 now at https://httpbin.org/forms/post ""
 > type "Customer name:" "Ada"
 f1 "Customer name:": ="Ada"
@@ -273,12 +263,11 @@ text "'custname': 'Ada',"
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://the-internet.herokuapp.com/dynamic_loading/1; click "Start"; wait for "Hello World"` | 3 | 198 | 693 | 4,275 |
+| `open https://the-internet.herokuapp.com/dynamic_loading/1; click "Start"; wait for "Hello World"` | 3 | 176 | 693 | 4,275 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://the-internet.herokuapp.com/dynamic_loading/1
 now at https://the-internet.herokuapp.com/dynamic_loading/1 "The Internet"
 > click "Start"
 gone: b1 "Start"
@@ -298,13 +287,12 @@ parts: footer 2
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://the-internet.herokuapp.com/dropdown; select "Dropdown List" "Option 2"` | 2 | 181 | 464 | 2,850 |
-| `open https://the-internet.herokuapp.com/checkboxes; click "checkbox 1"` | 2 | 174 | 443 | 2,850 |
+| `open https://the-internet.herokuapp.com/dropdown; select "Dropdown List" "Option 2"` | 2 | 162 | 464 | 2,850 |
+| `open https://the-internet.herokuapp.com/checkboxes; click "checkbox 1"` | 2 | 155 | 443 | 2,850 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://the-internet.herokuapp.com/dropdown
 now at https://the-internet.herokuapp.com/dropdown "The Internet"
 > select "Dropdown List" "Option 2"
 s1 "Dropdown List": ="Option 2"
@@ -314,7 +302,6 @@ top: l2 "The Internet: home"
 ### "Dropdown List"
 parts: footer 2
 (3 more: find "words" or outline)
-> open https://the-internet.herokuapp.com/checkboxes
 now at https://the-internet.herokuapp.com/checkboxes "The Internet"
 > click "checkbox 1"
 c1 "checkbox 1": checked
@@ -332,12 +319,11 @@ parts: footer 2
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://the-internet.herokuapp.com/javascript_alerts; accept; click "Click for JS Confirm"` | 2 | 194 | 573 | 2,850 |
+| `open https://the-internet.herokuapp.com/javascript_alerts; accept; click "Click for JS Confirm"` | 2 | 173 | 573 | 2,850 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://the-internet.herokuapp.com/javascript_alerts
 now at https://the-internet.herokuapp.com/javascript_alerts "The Internet"
 > accept
 the next confirm or prompt box will be accepted
@@ -357,12 +343,11 @@ parts: footer 2
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://the-internet.herokuapp.com/iframe; outline` | 1 | 293 | 507 | 1,425 |
+| `open https://the-internet.herokuapp.com/iframe; outline` | 1 | 275 | 507 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://the-internet.herokuapp.com/iframe
 now at https://the-internet.herokuapp.com/iframe "The Internet"
 > outline
 page "The Internet" https://the-internet.herokuapp.com/iframe
@@ -381,29 +366,28 @@ footer: l4 "Elemental Selenium" l5 "Sauce Labs"
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://www.bbc.com/news` | 1 | 156 | 8,902 | 1,425 |
-| `click "Accept and Continue"` | 1 | 432 | 8,893 | 1,425 |
+| `open https://www.bbc.com/news` | 1 | 142 | 9,150 | 1,425 |
+| `click "Accept and Continue"` | 1 | 442 | 9,147 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://www.bbc.com/news
 now at https://www.bbc.com/news "BBC News - Breaking news, video and the latest top stories from the U.S. and around the world"
-(a dialog covers the page; 118 things behind it cannot be used until it closes)
-frame "SP Consent Message" from cdn.privacy-mgmt.com: l110 "Terms of Use" l111 "Privacy Policy" l112 "Advertising FAQs" l113 "here" b10 "Accept and Continue"
-> click "Accept and Continue"
+(a dialog covers the page; 119 things behind it cannot be used until it closes)
+frame "SP Consent Message" from cdn.privacy-mgmt.com: l111 "Terms of Use" l112 "Privacy Policy" l113 "Advertising FAQs" l114 "here" b10 "Accept and Continue"
 dialog d1 closed
 appeared: b11 "Subscribe" b12 "Close subscription banner"
-gone: l110 "Terms of Use" l111 "Privacy Policy" l112 "Advertising FAQs" l113 "here" b10 "Accept and Continue"
+gone: l111 "Terms of Use" l112 "Privacy Policy" l113 "Advertising FAQs" l114 "here" b10 "Accept and Continue"
+l2 "Stream 24/7 News": now says "Stream 24/7 News"
 new text: "Advertisement" | "BBC subscribers get unlimited access for less than $1/week"
 page "BBC News - Breaking news, video and the latest top stories from the U.S. and around the world" https://www.bbc.com/news
 # News
-top: b1 "Open menu" [closed] l2 "Watch Live" l3 "British Broadcasting Corporation" b2 "Subscribe" l4 "Sign In" +13
-list (30): l31 "Rubio warns Ukraine war risks spreading into other countries The US secretary of state was speaking at a Nato summit in…" l32 "US Supreme Court divided over bans on assault-style rifles used in ma…" l33 "Confusion as hundreds feared dead in boat incident off Mauritania The…" l34 "What we've learned and what we still don't know as Jensen Huang appea…" l35 "Fort Hood attacker to appeal firing squad execution to US Supreme Cou…"
+top: b1 "Open menu" [closed] l2 "Stream 24/7 News" l3 "British Broadcasting Corporation" b2 "Subscribe" l4 "Sign In" +13
+list (31): l31 "German embassy in Kyiv damaged as 25 killed in Russian attacks across Ukraine, officials say Ukraine's President Volody…" l32 "US Supreme Court divided over bans on assault-style rifles used in ma…" l33 "Norway ousts Nobel Peace Prize chair in rare move Defenders of the No…" l34 "US lawmakers say top Nvidia lawyer contradicted Huang as tech boss se…" l35 "Huang's Nvidia comeback sends troubling message to women, tech leader…"
 ## "More to explore" "Most watched" "Also in news" "Most read" "Sport"
 parts: nav "Home" 14, nav "US & Canada" 11, footer 9, nav "Footer navigation" 17, nav "Terms of Use" 12
 frame "Payment and account management" from buy-eu.piano.io: b11 "Subscribe" b12 "Close subscription banner"
-(113 more: find "words" or outline)
+(114 more: find "words" or outline)
 ```
 
 </details>
@@ -412,13 +396,12 @@ frame "Payment and account management" from buy-eu.piano.io: b11 "Subscribe" b12
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://www.openstreetmap.org/#map=12/51.5074/-0.1278` | 1 | 226 | 1,089 | 1,425 |
+| `open https://www.openstreetmap.org/#map=12/51.5074/-0.1278` | 1 | 196 | 1,089 | 1,425 |
 | `look; click at 320 200` | 1 | 377 | 1,089 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
 ```
-> open https://www.openstreetmap.org/#map=12/51.5074/-0.1278
 now at https://www.openstreetmap.org/#map=12/51.5074/-0.1278 "OpenStreetMap"
 fields: f1 "Search" b3 "Where is this?" b4 "Go"
 # OpenStreetMap
@@ -520,6 +503,32 @@ Its fixed cost alone (Say OK) is 11,894 tokens and $0.048, against browse's
   says instead, so a slow site no longer costs a call each 10 seconds. Real
   Claude: 129,980 tokens and $0.218, 2.0 turns on every task (from 160,817,
   $0.231); 14 of 14 right.
+
+- Round five (speed): Chrome now starts when the server does, while the
+  model writes its first call (with a window: no window until that call), and
+  a step's answer no longer waits for pictures and fonts, only for the
+  document, its scripts, styles and data requests, and a third of a second
+  with no change. Answers are trimmed (a thing the step named by its handle
+  is said by handle alone; shorter first look hints; 10 sections, 6 parts),
+  and the tool description is 750 characters (was 922). Real Claude, 7 tasks
+  × 2, default prompt: 7.3 s a task (was 10.5 s in the same session; 6.2 s
+  without Late text, whose site waits 5 s by design), 132,823 tokens and
+  $0.217 (was 130,531 and $0.220: the same within noise; two runs took a
+  third turn), 14 of 14 right. With a lean system prompt for every arm,
+  against Playwright's MCP: 8.5× fewer tokens, 2.9× fewer dollars, and the
+  tokens the tool itself adds 13.6× fewer.
+
+## What is fixed, and what browse can still change
+
+Per request, Claude Code's own system prompt is about 3,400 tokens, and having
+any tool at all adds about 480 more (measured with a one-word tool). Browse's
+own definitions add about 370. A two-turn task under the default prompt is
+about 9,100 tokens, of which about 8,500 are fixed; browse's answers are about
+500. So against Claude Code's default total, 10× fewer tokens than Playwright
+cannot be reached (it is 4.9× now); 5× fewer dollars neither (2.1×). With the
+same short prompt for every arm, the tokens the browser tool adds are 13.6×
+fewer than Playwright's. Time: Claude Code takes about 3 seconds to start and
+answer `Say OK.` with no tools; the model about 1 second a turn.
 
 ## Where it is still weak
 
