@@ -98,6 +98,24 @@ Its fixed cost alone (Say OK) is 11,894 tokens and $0.048, against browse's
   against Playwright's MCP: 8.5× fewer tokens, 2.9× fewer dollars, and the
   tokens the tool itself adds 13.6× fewer.
 
+- **Round 2 (D-60).** Browse now does every action of Playwright's MCP
+  that a task needs (the table in the README), and claude-ab has three form
+  tasks next to the seven sites. The first run of the form tasks showed real
+  failures: `type s1 "Support"` on a select put the word into the Email field
+  (the server got the wrong email), and Claude guessed form steps browse did
+  not take (`type "Ada" into "Full name"`, `select "Kenya" in "Country"`,
+  `upload "/path" to b1`), so a signup took 13–17 turns. Fixed: typing into a
+  select picks the option, a field that does not take the focus is an error,
+  those word orders work, the page's form file field is used when a drop zone
+  adds a hidden one, file fields are in the first look, and the description
+  shows `type "Field" "text"; select "Field" "Option"; check "Box"; upload
+  "/path"`. After: signup 5 turns, upload 2, contact 3; 20 of 20 right in both
+  prompts (round 1's browse: 16 of 20; Playwright 20 of 20).
+  Lean prompt, ten tasks × 2: browse 98,562 tokens, $0.166, 10.0 s a task;
+  Playwright 840,768, $0.425, 13.4 s. The seven sites alone: 56,724 tokens,
+  $0.106, 8.3 s a task (round 1 today: 58,432, $0.095, 8.2 s). One request
+  with browse is 1,520 tokens (round 1: 1,794; no tools: 932).
+
 ## What is fixed, and what browse can still change
 
 Per request, Claude Code's own system prompt is about 3,400 tokens, and having
@@ -109,6 +127,25 @@ cannot be reached (it is 4.9× now); 5× fewer dollars neither (2.1×). With the
 same short prompt for every arm, the tokens the browser tool adds are 13.6×
 fewer than Playwright's. Time: Claude Code takes about 3 seconds to start and
 answer `Say OK.` with no tools; the model about 1 second a turn.
+
+**Where the dollars go (round 2, lean prompt, seven sites).** Every run
+writes its whole prompt to the cache again: about 1,000 tokens even with no
+tools, in the same folder three times in a row (cache reads 0), so it is
+Claude Code's doing and the same for every arm. Of browse's $0.0076 a task,
+about two thirds is those cache writes, a quarter is Claude's output and the
+rest cache reads. One request that only says OK costs $0.0037. Playwright's
+task costs $0.0195, so 5× cheaper would be $0.0039 a task: about one bare
+request, for a task that needs two. It cannot be reached by changing browse.
+Tokens: a two-request task carries 2 × 1,520 fixed tokens; 10× fewer than
+Playwright's 35,000 would leave about 460 tokens for the task, browse's
+answers and Claude's replies. Browse is at 8.6× on the sites, 8.5× in all.
+
+**Where the seconds go (round 2, lean, seven sites, 8.3 s a task).** Claude
+Code starting and finishing: about 2.5 s (`Say OK.` with no tools is 3.3 s, of
+which 0.8 s is the model). The model: about 3.3 s for two turns. Browse: 2.2 s
+on average (round 1: 2.6 s), 1.4 s without Late text, whose page waits 5
+seconds by design. 5–6 s a task is under what Claude Code and two model turns
+take before browse does anything.
 
 ## Where it is still weak
 

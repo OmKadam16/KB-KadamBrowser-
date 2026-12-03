@@ -330,3 +330,61 @@ What to check then, since it cannot be checked here:
 
 Still open, not blocking: whether the MCP instructions should mention
 `tab "words"` when `--attach` is on (the first answer says it today).
+
+### D-60 — Round 2: faster steps, a shorter definition, and everything Playwright's MCP does
+
+**Asked.** 5–6 s a task; 10× fewer tokens and 5× fewer dollars than
+Playwright's MCP on the lean benchmark; and browse must do what Playwright
+does (click, type, fill and send forms, upload, drag), with a correct answer
+before any saving.
+
+**Done.**
+- Speed: a step with more steps after it in the same call waits for 150 ms of
+  quiet (was 350), the last step for 300 ms; settle polls every 30 ms;
+  `wait for` polls every 100 ms. TodoMVC's steps: 2.3 s (were 5.7 s).
+- Tokens: the server's instructions are gone and the description is two
+  lines; one request with browse is 1,520 tokens (was 1,794). A step's echo
+  (`> type ...`) is only sent when a call has several steps.
+- New steps: `check`/`uncheck`, `double click`, `right click`, `drag X to Y`
+  (mouse moves and HTML drag and drop; a card with no handle is found by its
+  words), `upload "/whole/path"`, `accept "text"` for question boxes,
+  `wait for "words" gone`, `console`, `requests`, `resize W H` / `resize`.
+- Uploads take only a whole path, never keys, secrets or hidden files
+  (`id_rsa`, `.env`, `*.pem`, names with password, token, secret or
+  credential). Downloads, passwords, payment fields and CAPTCHAs are refused
+  as before.
+- Forms, from the first benchmark run: typing into a select picks the option
+  (it had typed into the Email field: wrong data reached the server); a field
+  that does not take the focus is an error; `type "text" into "Field"` and
+  `select "Option" in "Field"` work; `upload` takes the path quoted or not,
+  with `to "Field"`; a drop zone's hidden file field beside the form's own is
+  not counted; file fields are in the first look.
+- The README has a table of every Playwright MCP action and its browse step.
+  Missing on purpose: running page code (`browser_evaluate`,
+  `browser_run_code_unsafe`: it would get around the refusals). Missing as
+  rare or costly: one request's body, media emulation, dropping files on a
+  zone with no file field. `test/parity.test.mjs` (17 tests) runs one test per
+  row on local pages, with a contact form and a three-step signup whose
+  received fields and file are checked.
+- claude-ab has three form tasks (contact form and signup served locally and
+  checked on the server; the-internet's upload page).
+
+**Numbers** (`bench/CLAUDE-AB.md`, 2026-12-03, ten tasks × 2, Sonnet):
+
+| Lean prompt | Right | Tokens | Cost | s a task |
+|---|---:|---:|---:|---:|
+| Playwright MCP | 20/20 | 840,768 | $0.425 | 13.4 |
+| browse, round 1 | 16/20 | 151,441 | $0.188 | 12.1 |
+| browse, round 2 | 20/20 | 98,562 | $0.166 | 10.0 |
+
+8.5× fewer tokens and 2.6× fewer dollars than Playwright (the tool's own part
+13.8× fewer); default prompt 4.6× and 1.8×. Site bench: 5,264 tokens, 14/14.
+`npm run check`: 63 tests pass.
+
+**Not reached, and why.** 5× cheaper: every run writes its prompt to the
+cache again (about 1,000 tokens with no tools at all, also in a fixed folder),
+which is two thirds of browse's cost; 5× would be about one bare request's
+price for a two-request task. 10× fewer tokens: two requests carry 3,040 fixed
+tokens, leaving about 460 for the task at 10×. 5–6 s: Claude Code's start
+(about 2.5 s) and two model turns (about 3.3 s) come first; browse's own part
+is 2.2 s a task (1.4 s without Late text). Details in `bench/notes.md`.

@@ -43,16 +43,16 @@ test("the handshake and tool list need no browser", async () => {
   const init = await mcp.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
   assert.equal(init.result.serverInfo.name, "kadam-browse");
   assert.equal(init.result.protocolVersion, "2025-06-18");
-  assert.match(init.result.instructions, /never types passwords/);
-  // Claude is told to pick browse when several browser tools are installed.
-  assert.match(init.result.instructions, /For any web page, use the browse tool first/);
+  // No server instructions: they would be sent with every request. The description says to pick browse,
+  // and the refusals (passwords, payments, CAPTCHAs) say themselves when they happen.
+  assert.equal(init.result.instructions, undefined);
   mcp.notify("notifications/initialized");
   const list = await mcp.request("tools/list");
   assert.deepEqual(list.result.tools.map((tool) => tool.name), ["browse"]);
   assert.match(list.result.tools[0].description, /use this before other browser or fetch tools/);
   // The definition is short: it is sent with every request.
   const size = JSON.stringify(list.result.tools).length;
-  assert.ok(size < 2000, `${size} characters of tool definitions`);
+  assert.ok(size < 500, `${size} characters of tool definitions`);
   const unknown = await mcp.request("nothing/here");
   assert.equal(unknown.error.code, -32601);
   await mcp.close();

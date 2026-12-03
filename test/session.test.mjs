@@ -76,7 +76,7 @@ test("handles stay the same on the next page; find groups repeats", { skip }, as
   assert.match(text((await session.run("outline")).lines), /t1 "Mac" \[selected\] t2 "Windows"/);
   const copies = text((await session.run('find "Copy"')).lines);
   assert.match(copies, /"Copy": b\d+ under "Example 1", b\d+ under "Example 2",/);
-  assert.equal(copies.split("\n").length, 2, copies);
+  assert.equal(copies.split("\n").length, 1, copies); // one step: no echo of it
   const found = text((await session.run('find "running text"')).lines);
   assert.match(found, /^text "It has a link in running text that is long enough to count as prose inside it\." under "Docs"$/m);
   assert.match(text((await session.run("read Install")).lines), /Run the installer/);

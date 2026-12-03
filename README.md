@@ -7,14 +7,21 @@ agent in short text: an outline of the page with a handle for each thing you
 can use (`b3 "Sign in"`, `f1 "Email"`), and after each step only what
 changed. No screenshot or full accessibility tree after every step.
 
-With real Claude on seven tasks, two runs each, against Claude working the
-way Claude in Chrome does (screenshots and clicks by position): **5.3× fewer
-tokens and 1.8× fewer dollars**, 14 of 14 answers right on both. Against
-Claude with Playwright's MCP: 4.9× fewer tokens, 2.1× fewer dollars. Against
-Claude with WebFetch alone: 2.4× fewer tokens, about the same dollars, and 14
-right answers against 12. On 14 scripted tasks (38 actions), browse used
-5,591 tokens, a screenshot after every action 54,827 (9.8× more) and an
-accessibility tree after every action 218,295 (39× more). Details in
+It does what Playwright's MCP does (open, click, type, fill and send forms,
+upload a file, drag, dialogs, tabs, console, requests): see
+[the table](#everything-playwrights-mcp-does).
+
+With real Claude on ten tasks (seven sites and three forms, the forms checked
+on the server), two runs each, against Claude with Playwright's MCP: 20 of 20
+right on both. With Claude Code's own system prompt, browse used **4.6× fewer
+tokens and 1.8× fewer dollars**; with the same short system prompt for both,
+**8.5× fewer tokens and 2.6× fewer dollars**, and the tokens the tool itself
+adds are 13.8× fewer. Earlier runs on the seven sites: against Claude working
+the way Claude in Chrome does (screenshots and clicks by position), 5.3× fewer
+tokens and 1.8× fewer dollars; against WebFetch alone, 2.4× fewer tokens. On
+14 scripted tasks (38 actions), browse used 5,264 tokens, a screenshot after
+every action 54,827 (10.4× more) and an accessibility tree after every action
+215,918 (41× more). Details in
 [bench/BROWSE-RESULTS.md](bench/BROWSE-RESULTS.md),
 [bench/CLAUDE-AB.md](bench/CLAUDE-AB.md) and [bench/notes.md](bench/notes.md).
 
@@ -93,8 +100,11 @@ open en.wikipedia.org; type "Search Wikipedia" "Grace Hopper"; press Enter; find
 | Steps | What they do |
 |---|---|
 | `open URL` | Opens the page and answers with a short first look: the search box and fields, the main heading and its first sentence, the first things to use, the page's main list (stories, results, products), the names of its sections, and its menus as names and counts. Short things with a number in their name (`"Open 639"`) are kept in the first look. |
-| `click b3`, `type f1 "words"`, `press Enter`, `select s1 "Option"`, `hover l2`, `scroll down` | Use the page. Targets are handles or words in quotes: `click "Sign in"`. |
-| `back`, `forward`, `reload`, `wait 2`, `wait for "words"`, `accept` | Move around and wait. `wait for "words"` waits up to 30 seconds (`wait for "words" 60` for longer) and, if the words never come, says what the page says instead. `accept` says yes to the next "Are you sure?" box. |
+| `click b3`, `type f1 "words"`, `press Enter`, `select s1 "Option"`, `check c2`, `uncheck c2`, `hover l2`, `scroll down` | Use the page. Targets are handles or words in quotes: `click "Sign in"`. `type` replaces what the field held. |
+| `double click b3`, `right click "Row"`, `drag "Card" to "Done"` | Other mouse actions. `drag` works for pages that follow the mouse and for HTML drag and drop, and finds a card by its words when it has no handle. |
+| `upload "/Users/me/cv.pdf"`, `upload b4 "/Users/me/cv.pdf"` | Puts a file the user named in a file field. It needs the whole path, and refuses keys, secrets and hidden files (`id_rsa`, `.env`, `*.pem`, anything with "password" or "token" in its name). |
+| `back`, `forward`, `reload`, `wait 2`, `wait for "words"`, `wait for "words" gone`, `accept`, `accept "text"` | Move around and wait. `wait for "words"` waits up to 30 seconds (`wait for "words" 60` for longer) and, if the words never come, says what the page says instead. `accept` says yes to the next "Are you sure?" box; `accept "text"` answers the next question box with the text. |
+| `console`, `requests`, `resize 375 812`, `resize` | The page's console messages (errors first), its last 30 page and data requests with their status, and a window size (`resize` alone puts it back). |
 | `read`, `read "Heading"`, `read l3`, `read page`, `read nav "Site"` | The text of the main part, one section, one thing, the whole page, or every thing in a menu with handles. The main part skips its menus and puts boxes floated beside the text (a Wikipedia infobox) last. Long text comes in parts of 2,000 characters: `read "Heading" from 2000`. |
 | `find "words"` | The handles whose names say the words, and the sentences on the page that say them, each with the heading it is under. A label in a table comes with its value (`Price (excl. tax) | £53.74`). A word matches its plural or singular. Things with the same name are listed on one line with where each one is. |
 | `outline` | Everything on the page with handles, with menus and repeats folded. |
@@ -170,6 +180,39 @@ in browse's tab is refused while one in your own tab still works.
 
 To turn it off again, turn off the switch at `chrome://inspect/#remote-debugging`.
 
+## Everything Playwright's MCP does
+
+Each of Playwright MCP's actions (version 0.0.86) and the browse step that
+does it. `test/parity.test.mjs` runs one test per row on local pages and,
+where a form is sent, checks what the server received.
+
+| Playwright MCP | browse |
+|---|---|
+| `browser_navigate` | `open URL` |
+| `browser_navigate_back` | `back` (and `forward`, `reload`) |
+| `browser_snapshot` | `outline`; `open` and every step also answer with what changed |
+| `browser_find` | `find "words"` |
+| `browser_click` | `click b3`, `click "words"`, `double click`, `right click`, `click at x y` |
+| `browser_type` | `type f1 "text"`, `type "text"` (then `press Enter` to send) |
+| `browser_fill_form` | several `type`, `select`, `check` steps in one call |
+| `browser_select_option` | `select s1 "Option"` |
+| `browser_press_key` | `press Enter`, `press Control+A` |
+| `browser_hover` | `hover l2` |
+| `browser_drag` | `drag b3 to b7`, `drag "Card" to "Done"` |
+| `browser_file_upload` | `upload "/whole/path"`: only files the user named, never keys or secrets |
+| `browser_handle_dialog` | `accept`, `accept "text"`; boxes are cancelled otherwise |
+| `browser_wait_for` | `wait 2`, `wait for "words"`, `wait for "words" gone` |
+| `browser_take_screenshot` | `look`, `look b3` |
+| `browser_console_messages` | `console` |
+| `browser_network_requests` | `requests` |
+| `browser_resize` | `resize 375 812`, `resize` |
+| `browser_tabs` | `tabs`, `tab 2`, `new tab URL`, `close tab 2` |
+| `browser_close` | not needed: the browser closes with the server, and `close tab 2` closes a tab |
+| `browser_network_request` (one request's body) | missing: bodies cost many tokens; `requests` gives the address and status |
+| `browser_drop` (files dropped on a zone with no file field) | missing: `upload` covers zones that have a file field, which most do |
+| `browser_emulate_media` | missing: rarely needed for a task |
+| `browser_evaluate`, `browser_run_code_unsafe` | left out on purpose: running the page's own code would get around the refusals below |
+
 ## What it will not do
 
 - It never types into password fields or payment fields (card number,
@@ -177,6 +220,8 @@ To turn it off again, turn off the switch at `chrome://inspect/#remote-debugging
   asks you to fill them in the window.
 - It does not solve CAPTCHAs or other human checks. It says one is there.
 - It refuses downloads and says so; you can download in the window.
+- It uploads only a file the user named by its whole path, and never keys,
+  secrets or hidden files.
 - It cancels "Are you sure?" boxes unless the step before is `accept`.
 - It opens only `http`, `https` and `file` addresses.
 
@@ -205,6 +250,12 @@ it) and, with `--prompt lean`, with the same short system prompt for every
 arm, where what is left is mostly the browser tool. Its `none` arm has no
 tools, so "tool adds" (an arm's tokens minus `none`'s on the same task) is
 what the browser tool itself costs.
+
+Three of its ten tasks fill in forms with test data: a contact form and a
+three-step signup with a file upload, served from `test/fixtures` on this
+machine, and the upload page of the-internet.herokuapp.com. For the local
+forms an answer counts as right only if the server received the right fields
+and file.
 
 The Chrome tests are skipped when no Chrome is installed. The benchmark needs
 the network and uses Playwright (a dev dependency) only to measure the

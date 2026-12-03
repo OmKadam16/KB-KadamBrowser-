@@ -14,147 +14,189 @@ Two ways to run each arm:
 
 ## Default prompt (Claude Code's own system prompt)
 
-Fixed cost of one request (`Say OK.`): No tools (harness alone) 3,393 tokens; Claude + Playwright MCP 10,768 tokens; Kadam browse, before this round 4,297 tokens; Claude + Kadam browse 4,255 tokens.
+Fixed cost of one request (`Say OK.`): No tools (harness alone) 3,396 tokens; Claude + Playwright MCP 10,768 tokens; Kadam browse, before this round 4,251 tokens; Claude + Kadam browse 3,981 tokens.
 
 | Task | Claude + Playwright MCP | Kadam browse, before this round | Claude + Kadam browse |
 |---|---:|---:|---:|
-| Wikipedia | 29,692 tokens, tool adds 19,513, $0.0466, 7.4 s, 3.0 turns, 2/2 right | 9,349 tokens, tool adds 2,563, $0.0158, 8.2 s, 2.0 turns, 2/2 right | 9,195 tokens, tool adds 2,409, $0.0155, 6.4 s, 2.0 turns, 2/2 right |
-| Python docs | 59,687 tokens, tool adds 42,722, $0.0310, 10.6 s, 5.0 turns, 2/2 right | 9,294 tokens, tool adds 2,508, $0.0157, 6.7 s, 2.0 turns, 2/2 right | 11,581 tokens, tool adds 3,099, $0.0165, 6.5 s, 2.5 turns, 2/2 right |
-| Hacker News | 33,197 tokens, tool adds 23,018, $0.0178, 8.7 s, 3.0 turns, 2/2 right | 9,203 tokens, tool adds 2,417, $0.0153, 6.9 s, 2.0 turns, 2/2 right | 9,082 tokens, tool adds 2,296, $0.0151, 5.1 s, 2.0 turns, 2/2 right |
-| GitHub | 52,589 tokens, tool adds 39,017, $0.0521, 11.3 s, 4.0 turns, 2/2 right | 9,586 tokens, tool adds 2,800, $0.0166, 8.7 s, 2.0 turns, 2/2 right | 9,151 tokens, tool adds 2,365, $0.0153, 6.4 s, 2.0 turns, 2/2 right |
-| Books to Scrape | 47,139 tokens, tool adds 28,478, $0.0275, 10.4 s, 5.5 turns, 2/2 right | 9,351 tokens, tool adds 2,565, $0.0158, 8.0 s, 2.0 turns, 2/2 right | 9,015 tokens, tool adds 2,229, $0.0148, 5.9 s, 2.0 turns, 2/2 right |
-| TodoMVC | 71,457 tokens, tool adds 46,009, $0.0318, 13.1 s, 7.5 turns, 2/2 right | 9,379 tokens, tool adds 2,593, $0.0161, 9.2 s, 2.0 turns, 2/2 right | 9,365 tokens, tool adds 2,579, $0.0163, 8.0 s, 2.0 turns, 2/2 right |
-| Late text | 33,859 tokens, tool adds 20,287, $0.0204, 16.5 s, 4.0 turns, 2/2 right | 9,105 tokens, tool adds 2,319, $0.0148, 25.5 s, 2.0 turns, 2/2 right | 9,023 tokens, tool adds 2,237, $0.0148, 13.0 s, 2.0 turns, 2/2 right |
+| Wikipedia | 35,187 tokens, tool adds 25,000, $0.0470, 10.3 s, 3.0 turns, 2/2 right | 9,217 tokens, tool adds 2,426, $0.0156, 8.1 s, 2.0 turns, 2/2 right | 8,623 tokens, tool adds 1,832, $0.0150, 7.9 s, 2.0 turns, 2/2 right |
+| Python docs | 54,268 tokens, tool adds 38,988, $0.0304, 12.6 s, 4.5 turns, 2/2 right | 11,563 tokens, tool adds 3,074, $0.0164, 9.2 s, 2.5 turns, 2/2 right | 10,971 tokens, tool adds 784, $0.0167, 10.6 s, 3.0 turns, 2/2 right |
+| Hacker News | 33,282 tokens, tool adds 23,096, $0.0183, 10.6 s, 3.0 turns, 2/2 right | 9,054 tokens, tool adds 2,263, $0.0149, 5.6 s, 2.0 turns, 2/2 right | 9,238 tokens, tool adds 2,447, $0.0175, 7.1 s, 2.0 turns, 2/2 right |
+| GitHub | 59,034 tokens, tool adds 42,057, $0.0309, 15.4 s, 5.0 turns, 2/2 right | 9,305 tokens, tool adds 2,514, $0.0158, 7.3 s, 2.0 turns, 2/2 right | 8,374 tokens, tool adds 1,583, $0.0139, 9.7 s, 2.0 turns, 2/2 right |
+| Books to Scrape | 34,224 tokens, tool adds 24,038, $0.0217, 9.9 s, 3.0 turns, 2/2 right | 9,023 tokens, tool adds 2,232, $0.0149, 9.7 s, 2.0 turns, 2/2 right | 8,945 tokens, tool adds 2,154, $0.0162, 10.3 s, 2.0 turns, 2/2 right |
+| TodoMVC | 58,201 tokens, tool adds 37,828, $0.0274, 12.3 s, 6.0 turns, 2/2 right | 9,303 tokens, tool adds 2,512, $0.0161, 9.1 s, 2.0 turns, 2/2 right | 13,753 tokens, tool adds 3,566, $0.0183, 9.9 s, 3.0 turns, 2/2 right |
+| Late text | 33,875 tokens, tool adds 20,293, $0.0204, 17.3 s, 4.0 turns, 2/2 right | 9,008 tokens, tool adds 2,217, $0.0148, 13.1 s, 2.0 turns, 2/2 right | 8,447 tokens, tool adds 1,656, $0.0142, 13.1 s, 2.0 turns, 2/2 right |
+| Contact form | 47,519 tokens, tool adds 27,146, $0.0263, 11.7 s, 6.0 turns, 2/2 right | 16,378 tokens, tool adds 4,493, $0.0178, 11.1 s, 3.5 turns, 2/2 right | 13,116 tokens, tool adds 2,930, $0.0168, 8.3 s, 3.0 turns, 2/2 right |
+| Signup | 111,858 tokens, tool adds 57,530, $0.0487, 24.1 s, 16.0 turns, 2/2 right | 45,762 tokens, tool adds 16,900, $0.0332, 25.0 s, 8.5 turns, 0/2 right | 23,799 tokens, tool adds 6,822, $0.0228, 16.0 s, 5.0 turns, 2/2 right |
+| File upload | 58,000 tokens, tool adds 39,325, $0.0267, 15.2 s, 5.5 turns, 2/2 right | 46,767 tokens, tool adds 14,510, $0.0322, 23.2 s, 9.5 turns, 0/2 right | 8,675 tokens, tool adds 1,884, $0.0152, 9.4 s, 2.0 turns, 2/2 right |
 
 | Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Claude + Playwright MCP | 14 | 14 | 4.6 | 655,236 | 438,084 | $0.455 | 11.2 | 4.2 |  |
-| Kadam browse, before this round | 14 | 14 | 2.0 | 130,531 | 35,527 | $0.220 | 10.5 | 3.6 |  |
-| Claude + Kadam browse | 14 | 14 | 2.1 | 132,823 | 34,426 | $0.217 | 7.3 | 2.0 | 2.7 |
+| Claude + Playwright MCP | 20 | 20 | 5.6 | 1,050,893 | 670,597 | $0.595 | 14.0 | 5.9 |  |
+| Kadam browse, before this round | 20 | 16 | 3.6 | 350,754 | 106,278 | $0.384 | 12.1 | 5.0 | 3.9 |
+| Claude + Kadam browse | 20 | 20 | 2.6 | 227,878 | 51,312 | $0.333 | 10.2 | 4.7 | 2.6 |
 
-Kadam browse, before this round: 1.0× the tokens, 1.0× the dollars, 1.4× the seconds, 1.0× the tokens the tool adds of Kadam browse; right answers 14 against browse's 14.
+Kadam browse, before this round: 1.5× the tokens, 1.2× the dollars, 1.2× the seconds, 2.1× the tokens the tool adds of Kadam browse; right answers 16 against browse's 20.
 
-Claude + Playwright MCP: 4.9× the tokens, 2.1× the dollars, 1.5× the seconds, 12.7× the tokens the tool adds of Kadam browse; right answers 14 against browse's 14.
+Claude + Playwright MCP: 4.6× the tokens, 1.8× the dollars, 1.4× the seconds, 13.1× the tokens the tool adds of Kadam browse; right answers 20 against browse's 20.
 
 ## Lean prompt (same short system prompt for every arm)
 
-Fixed cost of one request (`Say OK.`): No tools (harness alone) 932 tokens; Claude + Playwright MCP 8,309 tokens; Kadam browse, before this round 1,840 tokens; Claude + Kadam browse 1,787 tokens.
+Fixed cost of one request (`Say OK.`): No tools (harness alone) 932 tokens; Claude + Playwright MCP 8,312 tokens; Kadam browse, before this round 1,794 tokens; Claude + Kadam browse 1,520 tokens.
 
 | Task | Claude + Playwright MCP | Kadam browse, before this round | Claude + Kadam browse |
 |---|---:|---:|---:|
-| Wikipedia | 24,771 tokens, tool adds 21,975, $0.0382, 9.0 s, 3.0 turns, 2/2 right | 4,423 tokens, tool adds 2,559, $0.0075, 9.4 s, 2.0 turns, 2/2 right | 4,266 tokens, tool adds 2,402, $0.0072, 6.3 s, 2.0 turns, 2/2 right |
-| Python docs | 46,601 tokens, tool adds 41,941, $0.0200, 12.7 s, 5.0 turns, 2/2 right | 4,369 tokens, tool adds 2,505, $0.0073, 6.2 s, 2.0 turns, 2/2 right | 4,268 tokens, tool adds 2,404, $0.0073, 6.4 s, 2.0 turns, 2/2 right |
-| Hacker News | 21,585 tokens, tool adds 18,789, $0.0090, 9.9 s, 3.0 turns, 2/2 right | 4,278 tokens, tool adds 2,414, $0.0069, 5.8 s, 2.0 turns, 2/2 right | 4,160 tokens, tool adds 2,296, $0.0061, 5.1 s, 2.0 turns, 2/2 right |
-| GitHub | 67,580 tokens, tool adds 61,056, $0.0293, 23.8 s, 7.0 turns, 2/2 right | 4,409 tokens, tool adds 2,545, $0.0073, 7.2 s, 2.0 turns, 2/2 right | 3,960 tokens, tool adds 2,096, $0.0059, 7.1 s, 2.0 turns, 2/2 right |
-| Books to Scrape | 26,724 tokens, tool adds 23,928, $0.0123, 10.0 s, 3.0 turns, 2/2 right | 4,202 tokens, tool adds 2,338, $0.0066, 7.8 s, 2.0 turns, 2/2 right | 4,102 tokens, tool adds 2,238, $0.0065, 6.7 s, 2.0 turns, 2/2 right |
-| TodoMVC | 45,879 tokens, tool adds 40,287, $0.0183, 12.2 s, 6.0 turns, 2/2 right | 4,462 tokens, tool adds 2,598, $0.0077, 8.1 s, 2.0 turns, 2/2 right | 5,670 tokens, tool adds 3,340, $0.0084, 9.7 s, 2.5 turns, 2/2 right |
-| Late text | 26,440 tokens, tool adds 22,712, $0.0117, 16.6 s, 4.0 turns, 2/2 right | 4,189 tokens, tool adds 2,325, $0.0065, 15.7 s, 2.0 turns, 2/2 right | 4,090 tokens, tool adds 2,226, $0.0064, 12.0 s, 2.0 turns, 2/2 right |
+| Wikipedia | 24,769 tokens, tool adds 21,975, $0.0382, 8.2 s, 3.0 turns, 2/2 right | 4,293 tokens, tool adds 2,430, $0.0073, 7.9 s, 2.0 turns, 2/2 right | 3,725 tokens, tool adds 1,862, $0.0067, 7.1 s, 2.0 turns, 2/2 right |
+| Python docs | 37,239 tokens, tool adds 33,513, $0.0192, 10.5 s, 4.0 turns, 2/2 right | 4,272 tokens, tool adds 2,409, $0.0073, 7.9 s, 2.0 turns, 2/2 right | 3,696 tokens, tool adds 1,833, $0.0066, 7.1 s, 2.0 turns, 2/2 right |
+| Hacker News | 21,774 tokens, tool adds 18,514, $0.0096, 8.6 s, 3.5 turns, 2/2 right | 4,139 tokens, tool adds 2,276, $0.0066, 6.5 s, 2.0 turns, 2/2 right | 4,331 tokens, tool adds 2,468, $0.0092, 6.6 s, 2.0 turns, 2/2 right |
+| GitHub | 62,126 tokens, tool adds 56,071, $0.0271, 16.2 s, 6.5 turns, 2/2 right | 3,963 tokens, tool adds 2,100, $0.0059, 7.3 s, 2.0 turns, 2/2 right | 3,844 tokens, tool adds 1,981, $0.0071, 7.5 s, 2.0 turns, 2/2 right |
+| Books to Scrape | 26,672 tokens, tool adds 23,878, $0.0120, 9.7 s, 3.0 turns, 2/2 right | 4,103 tokens, tool adds 2,240, $0.0065, 7.2 s, 2.0 turns, 2/2 right | 5,164 tokens, tool adds 2,835, $0.0092, 8.5 s, 2.5 turns, 2/2 right |
+| TodoMVC | 45,924 tokens, tool adds 40,335, $0.0184, 12.1 s, 6.0 turns, 2/2 right | 4,356 tokens, tool adds 2,493, $0.0076, 8.1 s, 2.0 turns, 2/2 right | 4,051 tokens, tool adds 2,188, $0.0083, 8.1 s, 2.0 turns, 2/2 right |
+| Late text | 26,494 tokens, tool adds 22,768, $0.0118, 17.2 s, 4.0 turns, 2/2 right | 4,091 tokens, tool adds 2,228, $0.0064, 12.5 s, 2.0 turns, 2/2 right | 3,552 tokens, tool adds 1,689, $0.0061, 13.2 s, 2.0 turns, 2/2 right |
+| Contact form | 37,670 tokens, tool adds 32,081, $0.0173, 12.3 s, 6.0 turns, 2/2 right | 7,752 tokens, tool adds 4,492, $0.0090, 11.9 s, 3.5 turns, 2/2 right | 5,736 tokens, tool adds 2,942, $0.0082, 11.7 s, 3.0 turns, 2/2 right |
+| Signup | 90,876 tokens, tool adds 75,972, $0.0392, 23.9 s, 16.0 turns, 2/2 right | 17,857 tokens, tool adds 11,802, $0.0184, 28.1 s, 6.5 turns, 0/2 right | 11,430 tokens, tool adds 6,773, $0.0142, 18.1 s, 5.0 turns, 2/2 right |
+| File upload | 46,842 tokens, tool adds 41,253, $0.0197, 15.0 s, 6.0 turns, 2/2 right | 20,896 tokens, tool adds 13,444, $0.0190, 24.0 s, 8.0 turns, 0/2 right | 3,753 tokens, tool adds 1,890, $0.0075, 12.2 s, 2.0 turns, 2/2 right |
 
 | Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Claude + Playwright MCP | 14 | 14 | 4.4 | 519,157 | 461,373 | $0.278 | 13.5 | 5.8 |  |
-| Kadam browse, before this round | 14 | 14 | 2.0 | 60,662 | 34,566 | $0.099 | 8.6 | 2.0 |  |
-| Claude + Kadam browse | 14 | 14 | 2.1 | 61,029 | 34,001 | $0.096 | 7.6 | 2.4 | 2.5 |
+| Claude + Playwright MCP | 20 | 20 | 5.8 | 840,768 | 732,714 | $0.425 | 13.4 | 6.1 |  |
+| Kadam browse, before this round | 20 | 16 | 3.2 | 151,441 | 91,825 | $0.188 | 12.1 | 6.2 | 2.8 |
+| Claude + Kadam browse | 20 | 20 | 2.5 | 98,562 | 52,919 | $0.166 | 10.0 | 4.7 | 2.4 |
 
-Kadam browse, before this round: 1.0× the tokens, 1.0× the dollars, 1.1× the seconds, 1.0× the tokens the tool adds of Kadam browse; right answers 14 against browse's 14.
+Kadam browse, before this round: 1.5× the tokens, 1.1× the dollars, 1.2× the seconds, 1.7× the tokens the tool adds of Kadam browse; right answers 16 against browse's 20.
 
-Claude + Playwright MCP: 8.5× the tokens, 2.9× the dollars, 1.8× the seconds, 13.6× the tokens the tool adds of Kadam browse; right answers 14 against browse's 14.
+Claude + Playwright MCP: 8.5× the tokens, 2.6× the dollars, 1.3× the seconds, 13.8× the tokens the tool adds of Kadam browse; right answers 20 against browse's 20.
 
 ## Every run
 
 | Prompt | Setup | Task | Right | Turns | Input tokens | Output | Side models | Cost | Seconds | Model s | Browse s | Answer |
 |---|---|---|:-:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| default | No tools (harness alone) | (just say OK) | — | 1 | 3,387 | 5 | 0 | $0.0111 | 5.5 | 1.1 |  | OK. |
-| default | No tools (harness alone) | (just say OK) | — | 1 | 3,389 | 5 | 0 | $0.0111 | 3.6 | 1.2 |  | OK. |
-| lean | No tools (harness alone) | (just say OK) | — | 1 | 928 | 4 | 0 | $0.0037 | 3.2 | 0.8 |  | OK |
-| lean | No tools (harness alone) | (just say OK) | — | 1 | 928 | 4 | 0 | $0.0037 | 3.8 | 0.8 |  | OK |
-| default | Claude + Playwright MCP | (just say OK) | yes | 1 | 10,763 | 5 | 0 | $0.0121 | 4.3 | 1.2 |  | OK. |
-| default | Claude + Playwright MCP | Wikipedia | yes | 3 | 29,508 | 184 | 0 | $0.0466 | 8.0 | 2.2 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to the English Wikipedia article on her. |
-| default | Claude + Playwright MCP | Wikipedia | yes | 3 | 29,508 | 184 | 0 | $0.0466 | 6.8 | 2.7 |  | Grace Hopper retired from the US Navy for the last time in 1986. Wikipedia gives the date as August 14, 1986. |
-| default | Claude + Playwright MCP | Python docs | yes | 5 | 59,846 | 446 | 0 | $0.0321 | 10.6 | 5.2 |  | According to the json module page in the Python docs, `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. |
-| default | Claude + Playwright MCP | Python docs | yes | 5 | 58,664 | 418 | 0 | $0.0299 | 10.7 | 4.9 |  | According to the json module page in the Python docs, when `sort_keys` is True (the default is False), `json.dumps` outputs dictionaries sorted by key. |
-| default | Claude + Playwright MCP | Hacker News | yes | 3 | 32,990 | 193 | 0 | $0.0178 | 8.9 | 3.7 |  | The newest story on the Hacker News "new" page is "Trump administration Proposes First Definition for Ultraprocessed Foods". |
-| default | Claude + Playwright MCP | Hacker News | yes | 3 | 33,018 | 192 | 0 | $0.0178 | 8.4 | 2.8 |  | The newest story on Hacker News's "new" page is "Trump administration Proposes First Definition for Ultraprocessed Foods". |
-| default | Claude + Playwright MCP | GitHub | yes | 4 | 49,154 | 232 | 0 | $0.0393 | 10.6 | 4.4 |  | The Issues tab for nodejs/node shows 641 open issues. |
-| default | Claude + Playwright MCP | GitHub | yes | 4 | 55,567 | 224 | 0 | $0.0650 | 12.1 | 5.7 |  | The nodejs/node Issues tab shows 641 open issues. |
-| default | Claude + Playwright MCP | Books to Scrape | yes | 5 | 35,570 | 287 | 0 | $0.0261 | 8.8 | 2.9 |  | "Tipping the Velvet" costs £53.74, according to its product page on books.toscrape.com. |
-| default | Claude + Playwright MCP | Books to Scrape | yes | 6 | 57,936 | 485 | 0 | $0.0289 | 11.9 | 5.6 |  | "Tipping the Velvet" costs £53.74. That's the price on its product page, and it's the same with and without tax. I opened "A Light in the Attic" by mistake firs |
-| default | Claude + Playwright MCP | TodoMVC | yes | 9 | 84,025 | 715 | 0 | $0.0364 | 13.8 | 7.5 |  | There is 1 item left. "buy milk" is checked off and "walk the dog" is still open. |
-| default | Claude + Playwright MCP | TodoMVC | yes | 6 | 57,708 | 465 | 0 | $0.0272 | 12.4 | 5.7 |  | There is 1 item left. |
-| default | Claude + Playwright MCP | Late text | yes | 4 | 33,624 | 248 | 0 | $0.0204 | 15.3 | 3.2 |  | After you press Start and wait, the page shows "Hello World!" |
-| default | Claude + Playwright MCP | Late text | yes | 4 | 33,597 | 248 | 0 | $0.0204 | 17.8 | 3.0 |  | After you press Start and wait, the page shows "Hello World!". |
-| lean | Claude + Playwright MCP | (just say OK) | yes | 1 | 8,304 | 5 | 0 | $0.0333 | 3.9 | 0.9 |  | OK. |
-| lean | Claude + Playwright MCP | Wikipedia | yes | 3 | 24,596 | 182 | 0 | $0.0389 | 9.9 | 4.5 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to her English Wikipedia article. |
-| lean | Claude + Playwright MCP | Wikipedia | yes | 3 | 24,580 | 184 | 0 | $0.0376 | 8.1 | 2.2 |  | Grace Hopper retired from the US Navy for the last time in 1986. Wikipedia gives the date as August 14, 1986. |
-| lean | Claude + Playwright MCP | Python docs | yes | 5 | 46,120 | 394 | 0 | $0.0202 | 12.0 | 5.2 |  | When `sort_keys` is true (the default is False), `json.dumps` sorts dictionary output by key, which helps regression tests compare JSON serializations from diff |
-| lean | Claude + Playwright MCP | Python docs | yes | 5 | 46,286 | 402 | 0 | $0.0198 | 13.4 | 5.4 |  | When `sort_keys` is True (the default is False), `json.dumps` outputs dictionaries sorted by key. The json docs page says this is useful for regression tests th |
-| lean | Claude + Playwright MCP | Hacker News | yes | 3 | 25,612 | 187 | 0 | $0.0097 | 9.1 | 2.7 |  | The newest story on Hacker News' "new" page is "Docling v2 500M qonnx for faster CPU runs". |
-| lean | Claude + Playwright MCP | Hacker News | yes | 3 | 17,167 | 203 | 0 | $0.0082 | 10.7 | 3.6 |  | The newest story on Hacker News's "new" page is "SenseNova-loop doesn't refuse searching The PirateBay for movies". |
-| lean | Claude + Playwright MCP | GitHub | yes | 7 | 67,014 | 664 | 0 | $0.0302 | 20.6 | 12.4 |  | The nodejs/node Issues page shows 641 open issues. The Issues tab badge says 643, but the "Open" filter count is 641. |
-| lean | Claude + Playwright MCP | GitHub | yes | 7 | 66,855 | 626 | 0 | $0.0283 | 27.0 | 19.0 |  | The nodejs/node Issues page lists 641 open issues, though the tab badge at the top shows 643. |
-| lean | Claude + Playwright MCP | Books to Scrape | yes | 3 | 26,563 | 225 | 0 | $0.0134 | 9.6 | 3.1 |  | "Tipping the Velvet" costs £53.74 on its book page at books.toscrape.com. |
-| lean | Claude + Playwright MCP | Books to Scrape | yes | 3 | 26,495 | 164 | 0 | $0.0113 | 10.4 | 4.2 |  | "Tipping the Velvet" costs £53.74. |
-| lean | Claude + Playwright MCP | TodoMVC | yes | 6 | 45,384 | 484 | 0 | $0.0189 | 12.0 | 5.3 |  | There is 1 item left. That's "walk the dog", since "buy milk" is marked done. |
-| lean | Claude + Playwright MCP | TodoMVC | yes | 6 | 45,396 | 494 | 0 | $0.0177 | 12.4 | 5.7 |  | There is 1 item left. I added both todos and marked "buy milk" as done, so only "walk the dog" is still active. |
-| lean | Claude + Playwright MCP | Late text | yes | 4 | 26,256 | 249 | 0 | $0.0125 | 17.7 | 4.2 |  | After you press Start and wait, the page shows "Hello World!". |
-| lean | Claude + Playwright MCP | Late text | yes | 4 | 26,127 | 248 | 0 | $0.0110 | 15.6 | 3.9 |  | After you press Start and wait, the page shows "Hello World!". |
-| default | Kadam browse, before this round | (just say OK) | yes | 1 | 4,292 | 5 | 0 | $0.0119 | 4.2 | 0.8 |  | OK. |
-| default | Kadam browse, before this round | Wikipedia | yes | 2 | 9,220 | 133 | 0 | $0.0158 | 9.0 | 2.0 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| default | Kadam browse, before this round | Wikipedia | yes | 2 | 9,212 | 133 | 0 | $0.0158 | 7.4 | 1.9 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| default | Kadam browse, before this round | Python docs | yes | 2 | 9,143 | 140 | 0 | $0.0156 | 6.8 | 2.0 |  | With `sort_keys=True`, `json.dumps` outputs dictionaries sorted by key. The default is `False`. I got this from the json module page at docs.python.org. |
-| default | Kadam browse, before this round | Python docs | yes | 2 | 9,145 | 160 | 0 | $0.0158 | 6.7 | 2.0 |  | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. This comes from the json module page on docs.python.org, which sa |
-| default | Kadam browse, before this round | Hacker News | yes | 2 | 9,071 | 131 | 0 | $0.0153 | 6.7 | 2.1 |  | The newest story on Hacker News's "new" page is "German embassy damaged as Russia pounds Ukraine, killing at least 21". It was posted 0 minutes ago. |
-| default | Kadam browse, before this round | Hacker News | yes | 2 | 9,085 | 118 | 0 | $0.0152 | 7.0 | 1.9 |  | The newest story on Hacker News's "new" page is "German embassy damaged as Russia pounds Ukraine, killing at least 21". |
-| default | Kadam browse, before this round | GitHub | yes | 2 | 9,486 | 102 | 0 | $0.0167 | 10.1 | 2.4 |  | nodejs/node has 641 open issues, according to the Issues tab I just opened. |
-| default | Kadam browse, before this round | GitHub | yes | 2 | 9,486 | 98 | 0 | $0.0166 | 7.3 | 1.9 |  | nodejs/node has 641 open issues, according to the Issues tab. |
-| default | Kadam browse, before this round | Books to Scrape | yes | 2 | 8,993 | 121 | 0 | $0.0149 | 8.2 | 2.4 |  | "Tipping the Velvet" costs £53.74, both including and excluding tax, according to its product page. |
-| default | Kadam browse, before this round | Books to Scrape | yes | 2 | 9,479 | 108 | 0 | $0.0167 | 7.9 | 1.8 |  | "Tipping the Velvet" costs £53.74 on its book page. |
-| default | Kadam browse, before this round | TodoMVC | yes | 2 | 9,228 | 156 | 0 | $0.0161 | 9.4 | 2.1 |  | 1 item is left ("walk the dog"), after I added both todos and marked "buy milk" as done. |
-| default | Kadam browse, before this round | TodoMVC | yes | 2 | 9,218 | 156 | 0 | $0.0161 | 9.0 | 1.9 |  | 1 item is left ("walk the dog"), after I added both todos and marked "buy milk" as done. |
-| default | Kadam browse, before this round | Late text | yes | 2 | 8,995 | 115 | 0 | $0.0148 | 14.1 | 1.9 |  | The text "Hello World!" appears. |
-| default | Kadam browse, before this round | Late text | yes | 2 | 8,977 | 122 | 0 | $0.0148 | 36.9 | 23.9 |  | The text "Hello World!" appears after the loading finishes. |
-| lean | Kadam browse, before this round | (just say OK) | yes | 1 | 1,835 | 5 | 0 | $0.0074 | 5.7 | 0.9 |  | OK. |
-| lean | Kadam browse, before this round | Wikipedia | yes | 2 | 4,292 | 137 | 0 | $0.0081 | 9.8 | 1.8 |  | Grace Hopper retired from the US Navy for the last time in 1986 (August 14, 1986), according to Wikipedia. |
-| lean | Kadam browse, before this round | Wikipedia | yes | 2 | 4,284 | 133 | 0 | $0.0068 | 9.0 | 1.9 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| lean | Kadam browse, before this round | Python docs | yes | 2 | 4,227 | 142 | 0 | $0.0079 | 6.3 | 2.0 |  | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The json module docs say: "If True, dictionaries will be outputted sorted by key." |
-| lean | Kadam browse, before this round | Python docs | yes | 2 | 4,227 | 142 | 0 | $0.0067 | 6.1 | 2.1 |  | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The json module docs say: "If True, dictionaries will be outputted sorted by key." |
-| lean | Kadam browse, before this round | Hacker News | yes | 2 | 4,156 | 120 | 0 | $0.0075 | 5.6 | 1.8 |  | The newest story on Hacker News's "new" page is "Ford recalls 800k SUVs after deaths linked to leaking exhaust part". |
-| lean | Kadam browse, before this round | Hacker News | yes | 2 | 4,160 | 120 | 0 | $0.0063 | 6.1 | 2.3 |  | The newest story on Hacker News' "new" page is "Ford recalls 800k SUVs after deaths linked to leaking exhaust part". |
-| lean | Kadam browse, before this round | GitHub | yes | 2 | 4,033 | 125 | 0 | $0.0070 | 7.7 | 2.4 |  | The Issues tab for nodejs/node shows 641 open issues. The tab header says 643, but the "Open" filter says 641. |
-| lean | Kadam browse, before this round | GitHub | yes | 2 | 4,564 | 96 | 0 | $0.0077 | 6.7 | 1.7 |  | The nodejs/node Issues tab shows 641 open issues. |
-| lean | Kadam browse, before this round | Books to Scrape | yes | 2 | 4,071 | 130 | 0 | $0.0072 | 8.2 | 1.9 |  | "Tipping the Velvet" costs £53.74. The book's page lists that for both the excl. tax and incl. tax prices. |
-| lean | Kadam browse, before this round | Books to Scrape | yes | 2 | 4,085 | 117 | 0 | $0.0059 | 7.5 | 1.8 |  | "Tipping the Velvet" costs £53.74. The price is the same with and without tax. |
-| lean | Kadam browse, before this round | TodoMVC | yes | 2 | 4,314 | 152 | 0 | $0.0083 | 7.7 | 2.0 |  | 1 item is left. That item is "walk the dog", since "buy milk" is marked done. |
-| lean | Kadam browse, before this round | TodoMVC | yes | 2 | 4,306 | 152 | 0 | $0.0070 | 8.4 | 2.0 |  | 1 item is left. That's "walk the dog", since "buy milk" is now marked done. |
-| lean | Kadam browse, before this round | Late text | yes | 2 | 4,065 | 121 | 0 | $0.0071 | 15.4 | 2.2 |  | The text that appears is "Hello World!" |
-| lean | Kadam browse, before this round | Late text | yes | 2 | 4,071 | 120 | 0 | $0.0059 | 16.0 | 2.2 |  | After you press Start, the page shows "Hello World!". |
-| default | Claude + Kadam browse | (just say OK) | yes | 1 | 4,250 | 5 | 0 | $0.0170 | 3.8 | 0.8 |  | OK. |
-| default | Claude + Kadam browse | Wikipedia | yes | 2 | 9,069 | 128 | 0 | $0.0156 | 7.0 | 1.8 | 2.8 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| default | Claude + Kadam browse | Wikipedia | yes | 2 | 9,065 | 128 | 0 | $0.0155 | 5.8 | 2.0 | 1.4 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| default | Claude + Kadam browse | Python docs | yes | 3 | 13,765 | 199 | 0 | $0.0174 | 7.8 | 3.8 | 1.8 | When `sort_keys` is `True`, `json.dumps` outputs dictionaries sorted by key. The docs list the default as `False`. |
-| default | Claude + Kadam browse | Python docs | yes | 2 | 9,051 | 147 | 0 | $0.0157 | 5.1 | 1.9 | 0.8 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The json module docs say: "If True, dictionaries will be outputted sorted by key." The de |
-| default | Claude + Kadam browse | Hacker News | yes | 2 | 8,963 | 116 | 0 | $0.0151 | 5.0 | 1.7 | 0.6 | The newest story on Hacker News's "new" page is "Show HN: Just Dashboard, open-source Linux management dashboard". |
-| default | Claude + Kadam browse | Hacker News | yes | 2 | 8,969 | 116 | 0 | $0.0151 | 5.2 | 2.2 | 0.6 | The newest story on Hacker News' "new" page is "Show HN: Just Dashboard, open-source Linux management dashboard". |
-| default | Claude + Kadam browse | GitHub | yes | 2 | 8,880 | 127 | 0 | $0.0148 | 7.0 | 1.8 | 2.6 | There are 641 open issues in nodejs/node. The Issues tab's "Open" filter shows 641, while the tab badge shows 643. |
-| default | Claude + Kadam browse | GitHub | yes | 2 | 9,196 | 98 | 0 | $0.0158 | 5.8 | 1.7 | 1.6 | nodejs/node has 641 open issues, according to the Issues tab. |
-| default | Claude + Kadam browse | Books to Scrape | yes | 2 | 8,897 | 120 | 0 | $0.0148 | 5.9 | 1.8 | 1.9 | "Tipping the Velvet" costs £53.74. The product page shows the same price with and without tax. |
-| default | Claude + Kadam browse | Books to Scrape | yes | 2 | 8,893 | 120 | 0 | $0.0148 | 5.9 | 1.7 | 1.9 | "Tipping the Velvet" costs £53.74, the same with or without tax, according to its product page. |
-| default | Claude + Kadam browse | TodoMVC | yes | 2 | 9,147 | 135 | 0 | $0.0159 | 8.2 | 1.9 | 3.7 | 1 item is left. |
-| default | Claude + Kadam browse | TodoMVC | yes | 2 | 9,297 | 151 | 0 | $0.0166 | 7.8 | 2.2 | 3.2 | 1 item is left. That's "walk the dog", since "buy milk" is marked done. |
-| default | Claude + Kadam browse | Late text | yes | 2 | 8,902 | 121 | 0 | $0.0148 | 13.5 | 1.9 | 7.1 | After you press Start and wait, the page shows "Hello World!". |
-| default | Claude + Kadam browse | Late text | yes | 2 | 8,898 | 125 | 0 | $0.0149 | 12.6 | 2.0 | 7.3 | After you press Start and the loading finishes, the page shows "Hello World!". |
-| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,783 | 4 | 0 | $0.0033 | 5.9 | 2.8 |  | OK |
-| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 4,135 | 128 | 0 | $0.0078 | 6.4 | 2.2 | 1.5 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 4,141 | 128 | 0 | $0.0066 | 6.1 | 1.8 | 1.7 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| lean | Claude + Kadam browse | Python docs | yes | 2 | 4,121 | 128 | 0 | $0.0077 | 6.0 | 2.3 | 0.8 | On the json module page, `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. |
-| lean | Claude + Kadam browse | Python docs | yes | 2 | 4,127 | 159 | 0 | $0.0068 | 6.9 | 3.5 | 0.8 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. This comes from the json module page in the Python docs, which sa |
-| lean | Claude + Kadam browse | Hacker News | yes | 2 | 4,043 | 117 | 0 | $0.0061 | 5.1 | 1.8 | 0.7 | The newest story on Hacker News's "new" page is "Trump administration Proposes First Definition for Ultraprocessed Foods". |
-| lean | Claude + Kadam browse | Hacker News | yes | 2 | 4,045 | 114 | 0 | $0.0061 | 5.0 | 1.8 | 0.6 | The newest story on the HN "new" page is "Trump administration Proposes First Definition for Ultraprocessed Foods". |
-| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,853 | 102 | 0 | $0.0064 | 7.0 | 2.0 | 2.5 | The nodejs/node Issues tab shows 641 open issues. |
-| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,861 | 103 | 0 | $0.0053 | 7.1 | 2.3 | 1.7 | The Issues tab of nodejs/node shows 641 open issues. |
-| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,981 | 117 | 0 | $0.0071 | 7.2 | 2.6 | 2.1 | "Tipping the Velvet" costs £53.74. The price is the same with and without tax. |
-| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,985 | 121 | 0 | $0.0059 | 6.2 | 1.9 | 2.0 | "Tipping the Velvet" costs £53.74. That's the price both with and without tax on its product page. |
-| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 4,233 | 159 | 0 | $0.0084 | 9.9 | 4.0 | 3.6 | 1 item is left. That's "walk the dog", since "buy milk" is marked done. |
-| lean | Claude + Kadam browse | TodoMVC | yes | 3 | 6,727 | 221 | 0 | $0.0085 | 9.5 | 2.9 | 3.5 | **1 item is left**: "walk the dog". I added both todos and marked "buy milk" as done, and the app's counter showed "1 item left". |
-| lean | Claude + Kadam browse | Late text | yes | 2 | 3,968 | 123 | 0 | $0.0071 | 12.1 | 2.6 | 6.9 | The text "Hello World!" appears after the loading indicator finishes. |
-| lean | Claude + Kadam browse | Late text | yes | 2 | 3,968 | 121 | 0 | $0.0058 | 12.0 | 2.2 | 7.0 | The text "Hello World!" appears after the loading indicator finishes. |
+| default | No tools (harness alone) | (just say OK) | — | 1 | 3,390 | 5 | 0 | $0.0111 | 4.1 | 1.4 |  | OK. |
+| default | No tools (harness alone) | (just say OK) | — | 1 | 3,392 | 4 | 0 | $0.0111 | 3.4 | 0.9 |  | OK |
+| lean | No tools (harness alone) | (just say OK) | — | 1 | 929 | 4 | 0 | $0.0038 | 3.3 | 0.8 |  | OK |
+| lean | No tools (harness alone) | (just say OK) | — | 1 | 926 | 4 | 0 | $0.0037 | 3.4 | 0.8 |  | OK |
+| default | Claude + Playwright MCP | (just say OK) | yes | 1 | 10,763 | 5 | 0 | $0.0121 | 3.9 | 1.0 |  | OK. |
+| default | Claude + Playwright MCP | Wikipedia | yes | 3 | 40,499 | 187 | 0 | $0.0475 | 9.8 | 3.5 |  | Grace Hopper retired from the US Navy for the last time in 1986. Wikipedia gives the date as August 14, 1986. |
+| default | Claude + Playwright MCP | Wikipedia | yes | 3 | 29,504 | 183 | 0 | $0.0466 | 10.9 | 3.3 |  | Grace Hopper retired from the US Navy for the last time in 1986 (on August 14), according to her English Wikipedia article. |
+| default | Claude + Playwright MCP | Python docs | yes | 4 | 47,953 | 392 | 0 | $0.0291 | 13.3 | 5.4 |  | According to the json module docs, when `sort_keys` is True, `json.dumps` outputs dictionaries sorted by key (the default is False), and numeric keys are sorted |
+| default | Claude + Playwright MCP | Python docs | yes | 5 | 59,768 | 423 | 0 | $0.0317 | 12.0 | 5.5 |  | According to the json module page in the Python docs, if `sort_keys` is `True`, `json.dumps` outputs dictionaries sorted by key; the default is `False`. |
+| default | Claude + Playwright MCP | Hacker News | yes | 3 | 33,124 | 250 | 0 | $0.0188 | 11.9 | 5.5 |  | The newest story on Hacker News's "new" page is "Design Principles for Precision Mechatronics", posted 5 minutes before I checked. |
+| default | Claude + Playwright MCP | Hacker News | yes | 3 | 33,005 | 185 | 0 | $0.0177 | 9.3 | 3.5 |  | The newest story on Hacker News's "new" page is "Design Principles for Precision Mechatronics". |
+| default | Claude + Playwright MCP | GitHub | yes | 4 | 45,716 | 247 | 0 | $0.0259 | 14.0 | 3.8 |  | The nodejs/node Issues tab shows 640 open issues. |
+| default | Claude + Playwright MCP | GitHub | yes | 6 | 71,585 | 520 | 0 | $0.0358 | 16.9 | 8.8 |  | The nodejs/node Issues page lists 640 open issues. The tab badge says 642, probably because it's cached or counted differently. |
+| default | Claude + Playwright MCP | Books to Scrape | yes | 3 | 33,890 | 178 | 0 | $0.0207 | 9.3 | 3.0 |  | "Tipping the Velvet" costs £53.74, according to its page on books.toscrape.com. |
+| default | Claude + Playwright MCP | Books to Scrape | yes | 3 | 34,073 | 307 | 0 | $0.0227 | 10.5 | 3.8 |  | "Tipping the Velvet" costs £53.74, according to its book page on books.toscrape.com. I opened the page by guessing its URL (`/catalogue/tipping-the-velvet_999/` |
+| default | Claude + Playwright MCP | TodoMVC | yes | 6 | 57,736 | 495 | 0 | $0.0276 | 12.6 | 5.2 |  | There is 1 item left. The page's counter reads "1 item left" after I added both todos and marked "buy milk" as done. |
+| default | Claude + Playwright MCP | TodoMVC | yes | 6 | 57,706 | 464 | 0 | $0.0272 | 12.1 | 5.0 |  | There is 1 item left. |
+| default | Claude + Playwright MCP | Late text | yes | 4 | 33,630 | 248 | 0 | $0.0204 | 17.3 | 4.6 |  | After you press Start and wait, the page shows "Hello World!". |
+| default | Claude + Playwright MCP | Late text | yes | 4 | 33,624 | 248 | 0 | $0.0204 | 17.4 | 3.4 |  | After you press Start and wait, the page shows "Hello World!" |
+| default | Claude + Playwright MCP | Contact form | yes | 6 | 47,097 | 428 | 0 | $0.0263 | 12.1 | 5.0 |  | After sending, the page shows the heading "Thanks, Ada Lovelace" and the text "We got your message." |
+| default | Claude + Playwright MCP | Contact form | yes | 6 | 47,085 | 428 | 0 | $0.0263 | 11.3 | 5.4 |  | After sending, the page shows the heading "Thanks, Ada Lovelace" and the text "We got your message." |
+| default | Claude + Playwright MCP | Signup | yes | 16 | 143,606 | 1,020 | 0 | $0.0518 | 30.3 | 20.0 |  | The page ends with: "Welcome, Ada Lovelace! Your account is ready." |
+| default | Claude + Playwright MCP | Signup | yes | 16 | 78,089 | 1,000 | 0 | $0.0456 | 17.8 | 10.0 |  | I submitted the form, and the page ends with "Welcome, Ada Lovelace! Your account is ready." |
+| default | Claude + Playwright MCP | File upload | yes | 6 | 57,860 | 372 | 0 | $0.0272 | 14.2 | 6.0 |  | The page shows the file name "cv.txt" under "File Uploaded!". |
+| default | Claude + Playwright MCP | File upload | yes | 5 | 57,423 | 345 | 0 | $0.0262 | 16.2 | 6.3 |  | After the upload, the page shows the file name "cv.txt" with a checkmark. |
+| lean | Claude + Playwright MCP | (just say OK) | yes | 1 | 8,307 | 5 | 0 | $0.0333 | 4.2 | 1.0 |  | OK. |
+| lean | Claude + Playwright MCP | Wikipedia | yes | 3 | 24,582 | 179 | 0 | $0.0388 | 8.3 | 2.5 |  | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Claude + Playwright MCP | Wikipedia | yes | 3 | 24,590 | 187 | 0 | $0.0377 | 8.1 | 2.1 |  | Grace Hopper retired from the US Navy for the last time in 1986 (on August 14, 1986), according to her English Wikipedia article. |
+| lean | Claude + Playwright MCP | Python docs | yes | 5 | 46,324 | 400 | 0 | $0.0212 | 11.2 | 5.2 |  | When `sort_keys` is True, `json.dumps` outputs dictionaries sorted by key. The default is False. The docs say this helps regression tests compare serializations |
+| lean | Claude + Playwright MCP | Python docs | yes | 3 | 27,376 | 377 | 0 | $0.0172 | 9.8 | 4.0 |  | On the json module page, `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. For example, `{"c": 0, "b": 0, "a": 0}` becomes `{"a": 0, "b": 0 |
+| lean | Claude + Playwright MCP | Hacker News | yes | 3 | 17,134 | 190 | 0 | $0.0092 | 8.9 | 2.5 |  | The newest story on Hacker News's "new" page is "With a Counterexample, Mathematicians Show That It's an Unfair World". |
+| lean | Claude + Playwright MCP | Hacker News | yes | 4 | 25,950 | 274 | 0 | $0.0101 | 8.4 | 3.1 |  | The newest story on the Hacker News "new" page is "With a Counterexample, Mathematicians Show That It's an Unfair World". |
+| lean | Claude + Playwright MCP | GitHub | yes | 7 | 66,569 | 606 | 0 | $0.0289 | 16.2 | 8.3 |  | The Issues page shows 640 open issues in its "Open" filter. The tab badge says 642, which is probably a slightly stale cached count. |
+| lean | Claude + Playwright MCP | GitHub | yes | 6 | 56,565 | 511 | 0 | $0.0254 | 16.1 | 8.7 |  | I'm reading the open-issue count off the page. The Issues page shows 640 open issues. The tab badge says 642, which probably lags a little. |
+| lean | Claude + Playwright MCP | Books to Scrape | yes | 3 | 26,504 | 164 | 0 | $0.0125 | 10.2 | 3.8 |  | "Tipping the Velvet" costs £53.74. |
+| lean | Claude + Playwright MCP | Books to Scrape | yes | 3 | 26,507 | 169 | 0 | $0.0114 | 9.2 | 3.2 |  | "Tipping the Velvet" costs £53.74 on its book page. |
+| lean | Claude + Playwright MCP | TodoMVC | yes | 6 | 45,411 | 494 | 0 | $0.0191 | 11.9 | 5.5 |  | There is 1 item left. I added both todos and marked "buy milk" as done, so only "walk the dog" is still open. |
+| lean | Claude + Playwright MCP | TodoMVC | yes | 6 | 45,449 | 494 | 0 | $0.0178 | 12.4 | 5.9 |  | 1 item is left. The counter on the page reads "1 item left" after adding both todos and marking "buy milk" as done. |
+| lean | Claude + Playwright MCP | Late text | yes | 4 | 26,238 | 248 | 0 | $0.0124 | 18.5 | 6.3 |  | After you press Start and wait, the page shows "Hello World!". |
+| lean | Claude + Playwright MCP | Late text | yes | 4 | 26,253 | 248 | 0 | $0.0112 | 15.9 | 3.7 |  | After you press Start and wait, the page shows "Hello World!". |
+| lean | Claude + Playwright MCP | Contact form | yes | 6 | 37,249 | 419 | 0 | $0.0180 | 12.8 | 7.0 |  | The page says "Thanks, Ada Lovelace" and then "We got your message." |
+| lean | Claude + Playwright MCP | Contact form | yes | 6 | 37,249 | 422 | 0 | $0.0166 | 11.8 | 6.0 |  | After sending, the page says "Thanks, Ada Lovelace" and "We got your message." |
+| lean | Claude + Playwright MCP | Signup | yes | 16 | 63,305 | 996 | 0 | $0.0368 | 17.3 | 10.1 |  | The page ends with: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Playwright MCP | Signup | yes | 16 | 116,439 | 1,012 | 0 | $0.0417 | 30.5 | 21.1 |  | The page ends with: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Playwright MCP | File upload | yes | 7 | 47,964 | 407 | 0 | $0.0216 | 14.6 | 6.6 |  | After the upload, the page shows "File Uploaded!" with the file name **cv.txt**. |
+| lean | Claude + Playwright MCP | File upload | yes | 5 | 44,936 | 377 | 0 | $0.0179 | 15.5 | 7.0 |  | After the upload, the page shows the file name "cv.txt" with a green check mark. I uploaded through the drag-and-drop area, so I didn't click the separate "Uplo |
+| default | Kadam browse, before this round | (just say OK) | yes | 1 | 4,246 | 5 | 0 | $0.0170 | 4.0 | 1.1 |  | OK. |
+| default | Kadam browse, before this round | Wikipedia | yes | 2 | 9,110 | 129 | 0 | $0.0157 | 7.1 | 1.8 | 2.4 | Grace Hopper last retired from the US Navy on August 14, 1986, according to Wikipedia. |
+| default | Kadam browse, before this round | Wikipedia | yes | 2 | 9,067 | 128 | 0 | $0.0155 | 9.1 | 1.9 | 3.6 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| default | Kadam browse, before this round | Python docs | yes | 2 | 9,047 | 122 | 0 | $0.0154 | 8.3 | 2.3 | 3.0 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. |
+| default | Kadam browse, before this round | Python docs | yes | 3 | 13,747 | 210 | 0 | $0.0175 | 10.1 | 3.3 | 3.6 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The json module page says: "If True, dictionaries will be outputted sorted by key." |
+| default | Kadam browse, before this round | Hacker News | yes | 2 | 8,951 | 102 | 0 | $0.0149 | 5.4 | 1.8 | 1.0 | The newest story on Hacker News's "new" page is "Common Blanket Octopus". |
+| default | Kadam browse, before this round | Hacker News | yes | 2 | 8,953 | 102 | 0 | $0.0149 | 5.9 | 1.9 | 0.9 | The newest story on Hacker News's "new" page is "Common Blanket Octopus". |
+| default | Kadam browse, before this round | GitHub | yes | 2 | 9,208 | 97 | 0 | $0.0158 | 8.1 | 2.2 | 2.6 | The Issues tab for nodejs/node shows 640 open issues. |
+| default | Kadam browse, before this round | GitHub | yes | 2 | 9,208 | 96 | 0 | $0.0158 | 6.4 | 1.7 | 1.9 | The nodejs/node Issues tab shows 640 open issues. |
+| default | Kadam browse, before this round | Books to Scrape | yes | 2 | 8,899 | 119 | 0 | $0.0148 | 8.6 | 1.9 | 4.0 | "Tipping the Velvet" costs £53.74, with the same figure excluding and including tax. |
+| default | Kadam browse, before this round | Books to Scrape | yes | 2 | 8,907 | 120 | 0 | $0.0149 | 10.8 | 4.3 | 3.8 | "Tipping the Velvet" costs £53.74, the same with or without tax, according to its product page. |
+| default | Kadam browse, before this round | TodoMVC | yes | 2 | 9,128 | 150 | 0 | $0.0160 | 9.2 | 2.0 | 3.6 | 1 item is left ("walk the dog"), after I marked "buy milk" as done. |
+| default | Kadam browse, before this round | TodoMVC | yes | 2 | 9,159 | 168 | 0 | $0.0163 | 8.9 | 2.2 | 4.0 | 1 item is left ("walk the dog"), after I added both todos and marked "buy milk" as done. |
+| default | Kadam browse, before this round | Late text | yes | 2 | 8,880 | 130 | 0 | $0.0149 | 13.4 | 1.9 | 7.6 | After you press Start and wait, the page shows "Hello World!". |
+| default | Kadam browse, before this round | Late text | yes | 2 | 8,884 | 121 | 0 | $0.0148 | 12.9 | 2.2 | 7.1 | After you press Start and wait, the page shows "Hello World!" |
+| default | Kadam browse, before this round | Contact form | yes | 3 | 13,696 | 222 | 0 | $0.0172 | 10.2 | 3.8 | 3.4 | The page shows the heading "Thanks, Ada Lovelace" (the page title is "Thanks"). |
+| default | Kadam browse, before this round | Contact form | yes | 4 | 18,561 | 276 | 0 | $0.0185 | 12.1 | 4.7 | 4.5 | After sending, the page says "Thanks, Ada Lovelace" and "We got your message." |
+| default | Kadam browse, before this round | Signup | no | 9 | 48,107 | 1,169 | 0 | $0.0360 | 26.1 | 17.3 | 5.0 | I couldn't finish, so I don't know what the page says at the end. My browser tool has no way to attach a file. Clicking the CV input did nothing, and typing a p |
+| default | Kadam browse, before this round | Signup | no | 8 | 41,410 | 837 | 0 | $0.0305 | 24.0 | 11.6 | 7.5 | I couldn't finish the signup because I have no way to attach the CV file with my tools. The CV button doesn't respond to a click, typing a path or selecting one |
+| default | Kadam browse, before this round | File upload | no | 10 | 50,926 | 928 | 0 | $0.0324 | 26.7 | 18.5 | 4.4 | I couldn't upload the file, so I can't tell you what name the page shows. The browse tool has no file-upload step. Clicking "Choose file" did nothing, and the f |
+| default | Kadam browse, before this round | File upload | no | 9 | 40,798 | 882 | 0 | $0.0320 | 19.6 | 12.1 | 3.5 | I couldn't upload the file, so I don't have a file name to report. The browse tool has no way to attach a local file to the page's file input. Typing into it, s |
+| lean | Kadam browse, before this round | (just say OK) | yes | 1 | 1,789 | 5 | 0 | $0.0072 | 3.6 | 0.8 |  | OK. |
+| lean | Kadam browse, before this round | Wikipedia | yes | 2 | 4,137 | 128 | 0 | $0.0078 | 6.8 | 2.7 | 1.6 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Kadam browse, before this round | Wikipedia | yes | 2 | 4,188 | 133 | 0 | $0.0068 | 9.0 | 4.6 | 1.7 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Kadam browse, before this round | Python docs | yes | 2 | 4,129 | 147 | 0 | $0.0079 | 10.0 | 6.2 | 0.9 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The json module docs say: "If True, dictionaries will be outputted sorted by key." The de |
+| lean | Kadam browse, before this round | Python docs | yes | 2 | 4,123 | 145 | 0 | $0.0066 | 5.8 | 2.0 | 1.0 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The docs say: "If True, dictionaries will be outputted sorted by key." The default is Fal |
+| lean | Kadam browse, before this round | Hacker News | yes | 2 | 4,025 | 115 | 0 | $0.0073 | 7.3 | 3.8 | 0.6 | The newest story on Hacker News's "new" page is "QA-Shield – nightly website checks that explain what broke in plain English". |
+| lean | Kadam browse, before this round | Hacker News | yes | 2 | 4,023 | 115 | 0 | $0.0060 | 5.7 | 1.8 | 0.9 | The newest story on Hacker News's "new" page is "QA-Shield – nightly website checks that explain what broke in plain English". |
+| lean | Kadam browse, before this round | GitHub | yes | 2 | 3,857 | 102 | 0 | $0.0064 | 7.6 | 2.8 | 2.1 | The nodejs/node Issues tab shows 640 open issues. |
+| lean | Kadam browse, before this round | GitHub | yes | 2 | 3,863 | 103 | 0 | $0.0053 | 6.9 | 2.4 | 1.9 | nodejs/node has 640 open issues, according to the Issues tab. |
+| lean | Kadam browse, before this round | Books to Scrape | yes | 2 | 3,991 | 117 | 0 | $0.0071 | 7.6 | 2.9 | 2.2 | "Tipping the Velvet" costs £53.74. The price is the same with and without tax. |
+| lean | Kadam browse, before this round | Books to Scrape | yes | 2 | 3,981 | 117 | 0 | $0.0059 | 6.8 | 2.0 | 2.2 | "Tipping the Velvet" costs £53.74. The price is the same with and without tax. |
+| lean | Kadam browse, before this round | TodoMVC | yes | 2 | 4,206 | 150 | 0 | $0.0082 | 8.6 | 2.5 | 3.2 | 1 item is left. That's "walk the dog", since "buy milk" is marked done. |
+| lean | Kadam browse, before this round | TodoMVC | yes | 2 | 4,206 | 149 | 0 | $0.0069 | 7.6 | 2.1 | 3.0 | 1 item is left, "walk the dog", after I marked "buy milk" as done. |
+| lean | Kadam browse, before this round | Late text | yes | 2 | 3,972 | 125 | 0 | $0.0071 | 13.0 | 3.4 | 6.9 | The text "Hello World!" appears after you press Start and the loading finishes. |
+| lean | Kadam browse, before this round | Late text | yes | 2 | 3,973 | 112 | 0 | $0.0057 | 12.0 | 2.1 | 7.3 | The text "Hello World!" appears. |
+| lean | Kadam browse, before this round | Contact form | yes | 4 | 8,733 | 274 | 0 | $0.0103 | 14.4 | 9.0 | 2.8 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
+| lean | Kadam browse, before this round | Contact form | yes | 3 | 6,286 | 211 | 0 | $0.0077 | 9.3 | 3.7 | 2.7 | After sending, the page says "Thanks, Ada Lovelace". |
+| lean | Kadam browse, before this round | Signup | no | 8 | 22,070 | 899 | 0 | $0.0217 | 34.0 | 25.5 | 4.9 | I couldn't finish the signup, so I don't have the page's final message. My browse tool has no way to attach a file. Clicking the CV button did nothing, and typi |
+| lean | Kadam browse, before this round | Signup | no | 5 | 12,247 | 497 | 0 | $0.0151 | 22.1 | 12.3 | 4.9 | The page said "Welcome, Ada Lovelace! Your account is ready." However, I'm not sure the CV was attached. My click on the file field with the path returned "noth |
+| lean | Kadam browse, before this round | File upload | no | 7 | 17,190 | 634 | 0 | $0.0176 | 23.1 | 15.9 | 2.5 | I couldn't upload the file, so I don't know what file name the page shows. The browse tool has no step for uploading a file. It also wouldn't let me type a path |
+| lean | Kadam browse, before this round | File upload | no | 9 | 23,209 | 759 | 0 | $0.0204 | 25.0 | 16.6 | 3.6 | I couldn't upload the file, so I don't have a file name to report. The browse tool has no step for choosing a file. It also wouldn't let me type a path into the |
+| default | Claude + Kadam browse | (just say OK) | yes | 1 | 3,977 | 4 | 0 | $0.0159 | 3.9 | 0.8 |  | OK |
+| default | Claude + Kadam browse | Wikipedia | yes | 2 | 8,492 | 128 | 0 | $0.0150 | 7.9 | 1.9 | 3.1 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| default | Claude + Kadam browse | Wikipedia | yes | 2 | 8,498 | 128 | 0 | $0.0150 | 7.8 | 3.9 | 1.3 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| default | Claude + Kadam browse | Python docs | yes | 2 | 8,492 | 139 | 0 | $0.0150 | 9.4 | 5.5 | 1.4 | When `sort_keys` is true, `json.dumps` outputs dictionaries sorted by key. The default is `False`. I got this from the json module page in the Python docs. |
+| default | Claude + Kadam browse | Python docs | yes | 4 | 13,011 | 299 | 0 | $0.0184 | 11.7 | 7.1 | 1.4 | `sort_keys=True` makes `json.dumps` write dictionaries sorted by key. The default is `False`. This comes from the json module page in the Python 3.15.2 docs. |
+| default | Claude + Kadam browse | Hacker News | yes | 2 | 9,108 | 129 | 0 | $0.0175 | 7.2 | 3.6 | 0.8 | The newest story on Hacker News' "new" page is "Ask HN: Legal to have two Claude Ultra subscriptions?", posted 1 minute ago. |
+| default | Claude + Kadam browse | Hacker News | yes | 2 | 9,112 | 126 | 0 | $0.0175 | 6.9 | 3.8 | 0.5 | The newest story on the HN "new" page is "Ask HN: Legal to have two Claude Ultra subscriptions?", posted 1 minute ago. |
+| default | Claude + Kadam browse | GitHub | yes | 2 | 8,299 | 130 | 0 | $0.0142 | 11.2 | 6.1 | 2.0 | The nodejs/node Issues tab shows 640 open issues. The tab's own badge says 642, but the "Open" filter on the page says 640. |
+| default | Claude + Kadam browse | GitHub | yes | 2 | 8,217 | 102 | 0 | $0.0136 | 8.3 | 3.7 | 2.0 | The nodejs/node Issues tab shows 640 open issues. |
+| default | Claude + Kadam browse | Books to Scrape | yes | 2 | 8,834 | 116 | 0 | $0.0162 | 7.6 | 2.5 | 1.7 | "Tipping the Velvet" costs £53.74 on its page at books.toscrape.com. |
+| default | Claude + Kadam browse | Books to Scrape | yes | 2 | 8,836 | 103 | 0 | $0.0161 | 12.9 | 8.8 | 1.5 | "Tipping the Velvet" costs £53.74. |
+| default | Claude + Kadam browse | TodoMVC | yes | 3 | 13,505 | 251 | 0 | $0.0183 | 7.5 | 2.8 | 2.0 | After adding both todos and marking "buy milk" as done, the page shows **1 item left** ("walk the dog"). |
+| default | Claude + Kadam browse | TodoMVC | yes | 3 | 13,490 | 259 | 0 | $0.0184 | 12.3 | 7.3 | 2.1 | There is 1 item left, "walk the dog". I added both todos and marked "buy milk" as done, and the page now reads "1 item left". |
+| default | Claude + Kadam browse | Late text | yes | 2 | 8,324 | 123 | 0 | $0.0142 | 12.9 | 2.1 | 6.9 | After you press Start and wait, the page shows "Hello World!". |
+| default | Claude + Kadam browse | Late text | yes | 2 | 8,324 | 123 | 0 | $0.0142 | 13.3 | 2.9 | 6.5 | After you press Start and wait, the page shows "Hello World!". |
+| default | Claude + Kadam browse | Contact form | yes | 3 | 12,881 | 221 | 0 | $0.0168 | 7.9 | 3.8 | 1.5 | The page says "Thanks, Ada Lovelace. We got your message." |
+| default | Claude + Kadam browse | Contact form | yes | 3 | 12,905 | 225 | 0 | $0.0169 | 8.7 | 4.8 | 1.5 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
+| default | Claude + Kadam browse | Signup | yes | 5 | 23,392 | 426 | 0 | $0.0229 | 15.9 | 10.4 | 3.0 | The page ends with "Welcome, Ada Lovelace! Your account is ready." |
+| default | Claude + Kadam browse | Signup | yes | 5 | 23,355 | 425 | 0 | $0.0227 | 16.0 | 8.4 | 4.4 | The page ends with "Welcome, Ada Lovelace! Your account is ready." |
+| default | Claude + Kadam browse | File upload | yes | 2 | 8,512 | 171 | 0 | $0.0152 | 10.3 | 2.5 | 4.7 | The page shows the file name **cv.txt** under "File Uploaded!". |
+| default | Claude + Kadam browse | File upload | yes | 2 | 8,497 | 170 | 0 | $0.0152 | 8.6 | 2.7 | 3.1 | The page shows the file name **cv.txt** under "File Uploaded!". |
+| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,515 | 5 | 0 | $0.0061 | 5.9 | 2.9 |  | OK. |
+| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,621 | 133 | 0 | $0.0075 | 7.6 | 3.8 | 1.3 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,568 | 128 | 0 | $0.0060 | 6.7 | 2.7 | 1.4 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Claude + Kadam browse | Python docs | yes | 2 | 3,572 | 122 | 0 | $0.0071 | 6.8 | 3.2 | 0.9 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. |
+| lean | Claude + Kadam browse | Python docs | yes | 2 | 3,560 | 138 | 0 | $0.0060 | 7.5 | 4.0 | 0.6 | When `sort_keys` is True, `json.dumps` outputs dictionaries sorted by key. The default is False. I got this from the json module page on docs.python.org. |
+| lean | Claude + Kadam browse | Hacker News | yes | 2 | 4,192 | 135 | 0 | $0.0098 | 5.5 | 2.4 | 0.4 | The newest story on Hacker News's "new" page is "Ask HN: Legal to have two Claude Ultra subscriptions?", posted 3 minutes before I loaded the page. |
+| lean | Claude + Kadam browse | Hacker News | yes | 2 | 4,200 | 135 | 0 | $0.0086 | 7.8 | 4.6 | 0.5 | The newest story on Hacker News's "new" page is "Ask HN: Legal to have two Claude Ultra subscriptions?", posted 3 minutes before I loaded the page. |
+| lean | Claude + Kadam browse | GitHub | yes | 2 | 4,188 | 98 | 0 | $0.0094 | 7.8 | 3.1 | 2.1 | The nodejs/node Issues tab shows 640 open issues. |
+| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,299 | 102 | 0 | $0.0047 | 7.2 | 3.0 | 1.6 | The nodejs/node Issues tab shows 640 open issues. |
+| lean | Claude + Kadam browse | Books to Scrape | yes | 3 | 6,048 | 261 | 0 | $0.0112 | 8.6 | 3.4 | 2.2 | "Tipping the Velvet" costs £53.74. My first click opened the wrong book, "A Light in the Attic". I then went to the "Tipping the Velvet" page by URL and read th |
+| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,916 | 103 | 0 | $0.0072 | 8.4 | 3.9 | 1.6 | "Tipping the Velvet" costs £53.74. |
+| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,862 | 180 | 0 | $0.0089 | 7.8 | 3.0 | 2.2 | 1 item is left. That's "walk the dog", since "buy milk" is marked done. |
+| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,866 | 193 | 0 | $0.0077 | 8.4 | 3.9 | 2.0 | **1 item is left.** After I marked "buy milk" as done, the page showed "1 item left", which is "walk the dog". |
+| lean | Claude + Kadam browse | Late text | yes | 2 | 3,437 | 152 | 0 | $0.0069 | 13.0 | 2.2 | 6.7 | After you press Start, the page shows "Hello World!". |
+| lean | Claude + Kadam browse | Late text | yes | 2 | 3,400 | 115 | 0 | $0.0052 | 13.4 | 3.6 | 6.8 | The text "Hello World!" appears. |
+| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,507 | 221 | 0 | $0.0088 | 11.7 | 6.9 | 1.5 | The page says "Thanks, Ada Lovelace. We got your message." |
+| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,519 | 225 | 0 | $0.0075 | 11.7 | 7.7 | 1.5 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
+| lean | Claude + Kadam browse | Signup | yes | 5 | 10,997 | 423 | 0 | $0.0142 | 15.5 | 9.3 | 3.0 | The page ends with: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Kadam browse | Signup | yes | 5 | 11,018 | 422 | 0 | $0.0142 | 20.8 | 14.5 | 3.1 | The page says: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Kadam browse | File upload | yes | 2 | 3,584 | 171 | 0 | $0.0075 | 11.5 | 4.1 | 4.7 | The page shows the file name "cv.txt" under "File Uploaded!". |
+| lean | Claude + Kadam browse | File upload | yes | 2 | 3,580 | 171 | 0 | $0.0075 | 12.8 | 5.6 | 4.6 | The page shows the file name "cv.txt" under "File Uploaded!". |

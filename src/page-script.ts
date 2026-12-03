@@ -571,7 +571,8 @@ function glance(events, max) {
   for (const event of items) if (inSearch(event)) used.add(event);
   if (search.length > 0) lines.push("search: " + list(search, 6));
   // Fields to fill in, and the buttons of their forms.
-  const fields = items.filter((event) => /^[fscr]$/.test(event.kind) && !used.has(event) && !sideItem(event));
+  const isFile = (event) => event.kind === "b" && event.el.matches && event.el.matches("input[type=file]");
+  const fields = items.filter((event) => (/^[fscr]$/.test(event.kind) || isFile(event)) && !used.has(event) && !sideItem(event));
   const forms = new Set(fields.map((event) => event.el.closest("form")).filter(Boolean));
   const formItems = items.filter((event) => !used.has(event) && !sideItem(event) && (fields.includes(event) || (event.kind === "b" && forms.has(event.el.closest("form")))));
   if (formItems.length > 0) lines.push("fields: " + list(formItems, 10));
@@ -916,6 +917,25 @@ K.point = (handle) => {
   return { x, y };
 };
 
+/** The middle of the smallest shown thing whose words are these, for drag cards with no handle; "none" or "several". */
+K.textPoint = (words) => {
+  const want = clean(words).toLowerCase();
+  const hits = [];
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!shown(el) || clean(el.innerText || "").toLowerCase() !== want) continue;
+    if ([...el.children].some((child) => clean(child.innerText || "").toLowerCase() === want)) continue;
+    hits.push(el);
+  }
+  if (hits.length === 0) return "none";
+  const dragged = hits.map((el) => el.closest("[draggable=true]") || el);
+  const unique = [...new Set(dragged)];
+  if (unique.length > 1) return "several";
+  const el = unique[0];
+  el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  const box = el.getBoundingClientRect();
+  return { x: box.left + Math.min(box.width / 2, 200), y: box.top + box.height / 2 };
+};
+
 K.box = (handle) => {
   const el = handle === null ? null : element(handle);
   if (handle !== null && el === null) return null;
@@ -951,6 +971,45 @@ function fieldToType() {
   return "several fields; say which: " + fields.slice(0, 6).map((el) => (handleOf.get(el) || "field") + " " + quote(nameOf(el, "f"))).join(", ");
 }
 
+// upload: the file field a handle names (or the one on the page), kept for the session to set its files.
+K.fileInput = (handle) => {
+  const all = documents().flatMap((doc) => [...doc.querySelectorAll("input[type=file]")]);
+  let el = handle === null ? null : element(handle);
+  if (handle !== null && !el) return "gone";
+  if (el && !(el.matches && el.matches("input[type=file]"))) {
+    // A label, a button or a drop zone that holds (or names) the file field.
+    el = el.querySelector("input[type=file]") || (el.control && el.control.matches("input[type=file]") ? el.control : null)
+      || (el.closest("label") && el.closest("label").querySelector("input[type=file]")) || (el.closest("form, section, div") && el.closest("form, section, div").querySelector("input[type=file]"));
+    if (!el) return "not a file field";
+  }
+  if (!el && all.length > 1) {
+    // A drop zone's hidden field beside the form's own: the one in a form, or the one shown.
+    const inForm = all.filter((input) => input.closest("form"));
+    const seen = all.filter((input) => shown(input));
+    if (inForm.length === 1) el = inForm[0];
+    else if (seen.length === 1) el = seen[0];
+  }
+  if (!el) {
+    if (all.length === 0) return "no file field here";
+    if (all.length > 1) return "several file fields; say which: " + all.slice(0, 5).map((input) => quote(nameOf(input) || input.name || "file")).join(", ");
+    el = all[0];
+  }
+  if (el.disabled) return "it is disabled";
+  window.__kadamUpload = el;
+  return "ok";
+};
+
+// check / uncheck: whether a checkbox, radio or switch is on.
+K.checked = (handle) => {
+  const el = element(handle);
+  if (!el) return "gone";
+  const box = el.matches("input[type=checkbox], input[type=radio]") ? el : el.querySelector("input[type=checkbox], input[type=radio]");
+  if (box) return box.checked;
+  const aria = el.getAttribute("aria-checked") || el.getAttribute("aria-pressed");
+  if (aria === "true" || aria === "false") return aria === "true";
+  return "not a checkbox";
+};
+
 K.focusField = (handle) => {
   const el = handle === null ? fieldToType() : element(handle);
   if (!el) return "gone";
@@ -960,8 +1019,12 @@ K.focusField = (handle) => {
   const why = sensitive(control);
   if (why !== null) return "sensitive: " + why;
   if (control.disabled) return "it is disabled";
+  // Typing into a select picks the option: the caller selects instead.
+  if (control.tagName === "SELECT") return "select";
   control.scrollIntoView({ block: "center", behavior: "instant" });
   control.focus();
+  const active = control.ownerDocument.activeElement;
+  if (active !== control && !control.contains(active)) return "it did not take the focus";
   if (control.select && control.tagName !== "SELECT") control.select();
   else if (control.isContentEditable) { const range = control.ownerDocument.createRange(); range.selectNodeContents(control); const selection = control.ownerDocument.defaultView.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
   return "ok";

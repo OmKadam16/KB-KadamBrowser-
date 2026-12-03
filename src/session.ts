@@ -7,6 +7,12 @@ import { AttachedChrome, BrowseChrome, type Target } from "./chrome.js";
 import { type PageLink } from "./cdp.js";
 import { CAPTCHA, changedTemplates, describeChange, isNewPage, normalizeUrl, quote, splitSteps, splitWords, token, type Snapshot, type Word } from "./describe.js";
 import { PAGE_SCRIPT } from "./page-script.js";
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, isAbsolute, resolve as resolvePath, sep } from "node:path";
+
+/** Files browse will not upload, whatever the step says: hidden folders (.ssh, .aws), keys and secrets. */
+const SECRET_FILE = /(^|[\\/])\.[^\\/]+|id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|kdbx|keychain(-db)?)$|credential|secret|password|token/i;
 
 interface HandleState {
   keys: Record<string, string>;
@@ -38,7 +44,7 @@ const KEYS: Readonly<Record<string, { key: string; code: string; keyCode: number
 const MODIFIERS: Readonly<Record<string, number>> = { alt: 1, option: 1, control: 2, ctrl: 2, meta: 4, cmd: 4, command: 4, shift: 8 };
 
 /** A step that did not do what was asked: the steps after it are not run. */
-const FAILED = /^(cannot |nothing here |will not |several things |no option |unknown step|[a-z]\d+ is not on this page|(click|hover|type|select|press|find|scroll|wait|open|read|look|tab|close)( at)? needs |there is no (page|tab)|wait takes|failed: )/;
+const FAILED = /^(cannot |nothing here |will not |several things |no option |unknown step|[a-z]\d+ is not on this page|(click|hover|type|select|press|find|scroll|wait|open|read|look|tab|close|drag|upload|resize|check|uncheck)( at)? needs |there is no (page|tab)|wait takes|failed: |"[^"]*" is still on the page)/;
 
 interface Frame { readonly session: string; readonly id: string; url: string }
 interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -72,7 +78,9 @@ interface StepResult {
 }
 
 /** How long a page must stay unchanged, once loaded, to count as settled (longer than a 300 ms ticker). */
-const QUIET_MS = 350;
+const QUIET_MS = 300;
+/** A step with more steps after it in the same call: its answer is not the last word, so a shorter quiet will do. */
+const QUIET_BETWEEN_MS = 150;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -90,6 +98,12 @@ export class BrowseSession {
   /** Notes from events (native boxes, downloads) since the last step. */
   #notes: string[] = [];
   #acceptNext = false;
+  /** The text to answer the next prompt box with (accept "text"). */
+  #acceptText: string | null = null;
+  /** The page's console messages and errors since it loaded (the console step). */
+  #console: string[] = [];
+  /** The page's own requests since it loaded, with what came back (the requests step). */
+  #netLog = new Map<string, { method: string; url: string; type: string; status: string }>();
   /** Requests in flight: when each started, and whether it only holds up a page that is still loading (scripts, styles). */
   #requests = new Map<string, { at: number; early: boolean }>();
   /** The window starting in the background (warm), so the first call need not wait for it. */
@@ -97,9 +111,13 @@ export class BrowseSession {
   #closed = false;
   /** How long each part of the last call took, in ms (for KADAM_BROWSE_TRACE and the benchmark). */
   timings: Record<string, number> = {};
+  /** True while a step that is not the call's last one runs. */
+  #between = false;
   #introduced = false;
   /** Picture pixels per window pixel in the last look at the window, for `click at x y`. */
   #lookScale = 1;
+  /** The last step was a hover, so a menu may be open. */
+  #hovered = false;
   /** The page as the last call left it, and the templates of text it changes by itself. */
   #last: Snapshot | null = null;
   /** Handles the agent could have seen before this call: a handle new in this call is a guess. */
@@ -214,11 +232,59 @@ export class BrowseSession {
       const type = String(params.type);
       const message = String(params.message ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
       const accept = type === "alert" || this.#acceptNext;
+      const promptText = type === "prompt" && accept && this.#acceptText !== null ? this.#acceptText : undefined;
       this.#acceptNext = false;
-      void page.send("Page.handleJavaScriptDialog", { accept }).catch(() => undefined);
+      this.#acceptText = null;
+      void page.send("Page.handleJavaScriptDialog", { accept, ...(promptText !== undefined ? { promptText } : {}) }).catch(() => undefined);
       this.#notes.push(type === "alert" ? `the page showed an alert: ${quote(message)} (closed)` : `the page asked (${type}): ${quote(message)}; ${accept ? "accepted" : "cancelled. Add the step `accept` before the step that asks, to say yes"}`);
     });
     page.on("Page.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? "a file"))} was refused; downloads need the user's permission`));
+    // What the console step and the requests step say: kept for the page as it is now.
+    this.#console = [];
+    this.#netLog.clear();
+    await page.send("Runtime.enable").catch(() => undefined);
+    await page.send("Log.enable").catch(() => undefined);
+    const keep = (line: string): void => { this.#console.push(line.replace(/\s+/g, " ").slice(0, 300)); if (this.#console.length > 200) this.#console.shift(); };
+    page.on("Runtime.consoleAPICalled", (params, frame) => {
+      if (frame !== undefined) return;
+      const args = (params.args as { value?: unknown; description?: string; type?: string }[] | undefined) ?? [];
+      keep(`${String(params.type)}: ${args.map((arg) => (arg.value !== undefined ? (typeof arg.value === "string" ? arg.value : JSON.stringify(arg.value)) : arg.description ?? arg.type ?? "")).join(" ")}`);
+    });
+    page.on("Runtime.exceptionThrown", (params, frame) => {
+      if (frame !== undefined) return;
+      const details = params.exceptionDetails as { text?: string; exception?: { description?: string } } | undefined;
+      keep(`error: ${(details?.exception?.description ?? details?.text ?? "an error").split("\n")[0]}`);
+    });
+    page.on("Log.entryAdded", (params, frame) => {
+      if (frame !== undefined) return;
+      const entry = params.entry as { level?: string; text?: string; url?: string } | undefined;
+      if (entry !== undefined) keep(`${entry.level ?? "log"}: ${entry.text ?? ""}${entry.url !== undefined ? ` (${entry.url})` : ""}`);
+    });
+    page.on("Page.frameNavigated", (params, frame) => {
+      const navigated = params.frame as { parentId?: string } | undefined;
+      if (frame === undefined && navigated?.parentId === undefined) { this.#console = []; for (const [id, request] of this.#netLog) if (request.type !== "Document") this.#netLog.delete(id); }
+    });
+    page.on("Network.responseReceived", (params, frame) => {
+      if (frame !== undefined) return;
+      const request = this.#netLog.get(String(params.requestId));
+      if (request !== undefined) request.status = String((params.response as { status?: number } | undefined)?.status ?? "?");
+    });
+    page.on("Network.loadingFailed", (params, frame) => {
+      if (frame !== undefined) return;
+      const request = this.#netLog.get(String(params.requestId));
+      if (request !== undefined) request.status = `failed (${String(params.errorText ?? "")})`;
+    });
+    page.on("Network.requestWillBeSent", (params, frame) => {
+      if (frame !== undefined) return;
+      const asked = params.request as { method?: string; url?: string } | undefined;
+      const kind = String(params.type);
+      if (/^(Document|XHR|Fetch|Other)$/.test(kind) && asked?.url !== undefined && !asked.url.startsWith("data:")) {
+        // A new page: only its own requests from here on.
+        if (kind === "Document" && params.frameId === params.loaderId) this.#netLog.clear();
+        this.#netLog.set(String(params.requestId), { method: asked.method ?? "GET", url: asked.url, type: kind, status: "pending" });
+        if (this.#netLog.size > 200) this.#netLog.delete(this.#netLog.keys().next().value!);
+      }
+    });
     page.on("Network.requestWillBeSent", (params) => {
       const type = String(params.type);
       if (/^(Document|XHR|Fetch|Script|Stylesheet)$/.test(type)) this.#requests.set(String(params.requestId), { at: Date.now(), early: type === "Script" || type === "Stylesheet" });
@@ -304,8 +370,9 @@ export class BrowseSession {
     /** Since when the page has been ready (parsed, nothing it needs still coming), and unchanged. */
     let readySince = 0;
     let quietSince = started;
+    const quiet = this.#between ? QUIET_BETWEEN_MS : QUIET_MS;
     while (Date.now() - started < max) {
-      await sleep(50);
+      await sleep(30);
       let state: [string, number];
       try {
         state = await page.evaluate<[string, number]>("[document.readyState, window.__kadamBrowse ? window.__kadamBrowse.mutations : -1]", 3000);
@@ -322,7 +389,7 @@ export class BrowseSession {
         if (readySince === 0) readySince = now;
         if (state[1] !== last) quietSince = now;
         // Unchanged for a moment: settled.
-        if (now - quietSince >= QUIET_MS) return true;
+        if (now - quietSince >= quiet) return true;
         // Ready, yet changing for 1.5 seconds: it changes by itself (a clock, a feed).
         if (now - readySince >= 1500) return false;
       } else {
@@ -436,7 +503,9 @@ export class BrowseSession {
     let failed = false;
     let moved = false;
     for (const [index, step] of steps.entries()) {
-      lines.push(`> ${step}`);
+      // The step is said before its answer when there are several (an open step's answer says where it is).
+      if (steps.length > 1 && !/^open\b/i.test(step)) lines.push(`> ${step.length > 60 ? step.slice(0, 57) + "..." : step}`);
+      this.#between = index < steps.length - 1;
       const earlier = index === 0 ? this.#last : current;
       if (earlier !== null) {
         // Changes the page made by itself since the last step are said apart, not as this step's,
@@ -474,6 +543,7 @@ export class BrowseSession {
       }
       if (afterStep !== undefined) await afterStep(step);
     }
+    this.#between = false;
     if (moved && !failed) {
       const outline = await this.#outline();
       // "now at URL" already said where; the outline's own first line would say it again.
@@ -529,12 +599,40 @@ export class BrowseSession {
     return at;
   }
 
-  async #mouse(at: { x: number; y: number }, click: boolean): Promise<void> {
+  async #mouse(at: { x: number; y: number }, click: boolean, how: { button?: "left" | "right"; count?: number } = {}): Promise<void> {
     const page = this.#page!;
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
     if (!click) return;
-    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at.x, y: at.y, button: "left", clickCount: 1 });
-    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at.x, y: at.y, button: "left", clickCount: 1 });
+    const button = how.button ?? "left";
+    for (let count = 1; count <= (how.count ?? 1); count++) {
+      await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at.x, y: at.y, button, clickCount: count });
+      await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at.x, y: at.y, button, clickCount: count });
+    }
+  }
+
+  /** Drags from one place to another: mouse moves for pages that follow the mouse, and the drag events for native drag and drop. */
+  async #drag(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+    const page = this.#page!;
+    let data: unknown = null;
+    const off = page.on("Input.dragIntercepted", (params) => { data = params.data; });
+    await page.send("Input.setInterceptDrags", { enabled: true }).catch(() => undefined);
+    try {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y });
+      await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from.x, y: from.y, button: "left", clickCount: 1 });
+      for (let part = 1; part <= 8; part++) {
+        const x = from.x + ((to.x - from.x) * part) / 8;
+        const y = from.y + ((to.y - from.y) * part) / 8;
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 });
+        await sleep(15);
+      }
+      if (data !== null) {
+        for (const type of ["dragEnter", "dragOver", "drop"]) await page.send("Input.dispatchDragEvent", { type, x: to.x, y: to.y, data });
+      }
+      await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to.x, y: to.y, button: "left", clickCount: 1 });
+    } finally {
+      await page.send("Input.setInterceptDrags", { enabled: false }).catch(() => undefined);
+      off();
+    }
   }
 
   async #key(name: string): Promise<string | null> {
@@ -604,6 +702,17 @@ export class BrowseSession {
       }
       case "tabs":
         return { lines: await this.tabs(), after: before };
+      case "console": {
+        // Errors first: they are what a check of the page is usually after.
+        const errors = this.#console.filter((line) => /^(error|assert)/.test(line));
+        const shown = [...errors.slice(-15), ...this.#console.filter((line) => !/^(error|assert)/.test(line)).slice(-(20 - Math.min(errors.length, 15)))];
+        return { lines: shown.length === 0 ? ["the console is empty"] : [`console (${this.#console.length}${this.#console.length > shown.length ? `, the last ${shown.length}` : ""}):`, ...shown], after: before, shown: true };
+      }
+      case "requests": {
+        const all = [...this.#netLog.values()];
+        const shown = all.slice(-30).map((request) => `${request.method} ${request.url.length > 120 ? request.url.slice(0, 117) + "..." : request.url} -> ${request.status}`);
+        return { lines: shown.length === 0 ? ["no requests since the page loaded"] : [`requests (${all.length}${all.length > 30 ? ", the last 30" : ""}; pictures, scripts and styles left out):`, ...shown], after: before, shown: true };
+      }
       case "tab": {
         if (rest[0]?.quoted === true) return { lines: await this.tabs({ adopt: rest[0].text }), after: await this.#snapshot(), shown: true };
         const number = Number(rest[0]?.text);
@@ -625,8 +734,21 @@ export class BrowseSession {
 
   /** One step; `after` is the page afterwards, `moved` when it is another page. */
   async #step(line: string, before: Snapshot): Promise<StepResult> {
-    const words = splitWords(line);
-    const verb = (words[0]?.text ?? "").toLowerCase();
+    let words = splitWords(line);
+    let verb = (words[0]?.text ?? "").toLowerCase();
+    // double click b3, right click "Row": a click with another count or button.
+    let how: { button?: "left" | "right"; count?: number } = {};
+    if ((verb === "double" || verb === "right") && words[1]?.text.toLowerCase() === "click" && !words[1].quoted) {
+      how = verb === "double" ? { count: 2 } : { button: "right" };
+      words = words.slice(1);
+      verb = "click";
+    }
+    // type "Ada" into f1, select "Kenya" in "Country": the field named after the words.
+    if ((verb === "type" || verb === "select") && words.length === 4 && words[1]!.quoted && !words[2]!.quoted && /^(in|into|on|for|as)$/i.test(words[2]!.text)) {
+      words = [words[0]!, words[3]!, words[1]!];
+    }
+    const afterHover = this.#hovered;
+    this.#hovered = verb === "hover";
     const page = this.#page!;
     const view = await this.#view(verb, words, line, before);
     if (view !== null) return view;
@@ -655,7 +777,7 @@ export class BrowseSession {
           if (found.length !== 1) return { lines: [found.length === 0 ? `nothing here is a ${kind} in a row that says ${quote(row.text)}; outline shows what is` : `several things are a ${kind} in a row that says ${quote(row.text)}: ${found.slice(0, 6).join(", ")}; use a handle`] };
           const at = await this.#point(found[0]!.split(" ")[0]!, verb);
           if (typeof at === "string") return { lines: [at] };
-          await this.#mouse(at, verb === "click");
+          await this.#mouse(at, verb === "click", how);
           if (verb === "hover") wait = 1500;
           break;
         }
@@ -664,9 +786,16 @@ export class BrowseSession {
         const handle = await this.#handle(words[1], verb, near);
         if (typeof handle !== "string") return { lines: [handle.error] };
         if (handle === words[1]?.text) target = handle;
-        const at = await this.#point(handle, verb);
+        let at = await this.#point(handle, verb);
         if (typeof at === "string") return { lines: [at] };
-        await this.#mouse(at, verb === "click");
+        if (afterHover && verb === "click") {
+          // A menu opened by the last hover closes when the mouse leaves it and the page moves: aim again.
+          await this.#page!.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+          await sleep(100);
+          at = await this.#point(handle, verb);
+          if (typeof at === "string") return { lines: [at] };
+        }
+        await this.#mouse(at, verb === "click", how);
         if (verb === "hover") wait = 1500;
         break;
       }
@@ -684,6 +813,7 @@ export class BrowseSession {
         }
         const ready = handle === null ? await this.#call<string>("K.focusField(null)") : (await this.#callFor<string>(handle, `K.focusField(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
         if (ready === "gone") return { lines: [handle === null ? "cannot type: no field here; outline shows what is" : `${handle} is not on this page; outline shows what is`] };
+        if (ready === "select" && handle !== null) return this.#step(`select ${handle} "${text.replace(/"/g, "")}"`, before);
         if (ready.startsWith("sensitive: ")) return { lines: [`will not type into ${handle ?? "this field"}: it is ${ready.slice(11)}. Ask the user to fill it in the browser window themselves.`] };
         if (ready !== "ok") return { lines: [`cannot type into ${handle ?? "this"}: ${ready === "not a field" ? "it is not a field" : ready}`] };
         if (text === "") await this.#key("Delete");
@@ -756,12 +886,28 @@ export class BrowseSession {
       case "wait": {
         if (words[1]?.text === "for" && words[2] !== undefined) {
           const want = words[2].text;
+          // wait for "Loading" gone: until the words are no longer on the page.
+          const gone = words[3]?.text.toLowerCase() === "gone" && !words[3].quoted;
+          if (gone) {
+            const began = Date.now();
+            let still = true;
+            while (Date.now() - began < 30000 && still) {
+              still = await this.#call<boolean>(`K.says(${JSON.stringify(want)})`).catch(() => true);
+              if (still) await sleep(100);
+            }
+            if (still) return { lines: [`${quote(want)} is still on the page after 30 seconds`] };
+            prefix = [`the page no longer says ${quote(want)}`];
+            wait = 1500;
+            break;
+          }
           let found = false;
           const limit = Number.isFinite(Number(words[3]?.text)) && Number(words[3]?.text) > 0 ? Math.min(Number(words[3]?.text), 60) * 1000 : 30000;
           // Slow sites (a server waking up) can take many seconds: one wait covers them, so the agent need not ask again.
-          for (let waited = 0; waited < limit && !found; waited += 250) {
+          // Asked every 100 ms, so the words are seen soon after they come.
+          const began = Date.now();
+          while (Date.now() - began < limit && !found) {
             found = await this.#call<boolean>(`K.says(${JSON.stringify(want)})`).catch(() => false);
-            if (!found) await sleep(250);
+            if (!found) await sleep(100);
           }
           prefix = [found ? `the page says ${quote(want)}` : `cannot find ${quote(want)}: after ${limit / 1000} seconds nothing on the page says it`];
           if (!found) {
@@ -781,9 +927,88 @@ export class BrowseSession {
       }
       case "accept":
         this.#acceptNext = true;
-        return { lines: ["the next confirm or prompt box will be accepted"], after: before };
+        this.#acceptText = words[1]?.quoted === true ? words[1].text : null;
+        return { lines: [this.#acceptText !== null ? `the next prompt box will be answered ${quote(this.#acceptText)}` : "the next confirm or prompt box will be accepted"], after: before };
+      case "check":
+      case "uncheck": {
+        const handle = await this.#handle(words[1], verb);
+        if (typeof handle !== "string") return { lines: [handle.error] };
+        if (handle === words[1]?.text) target = handle;
+        const state = (await this.#callFor<boolean | string>(handle, `K.checked(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
+        if (state === "gone") return { lines: [`${handle} is not on this page; outline shows what is`] };
+        if (typeof state === "string") return { lines: [`cannot ${verb} ${handle}: it is ${state}`] };
+        if (state === (verb === "check")) return { lines: [`${handle} is already ${verb === "check" ? "checked" : "unchecked"}`], after: before };
+        const at = await this.#point(handle, verb);
+        if (typeof at === "string") return { lines: [at] };
+        await this.#mouse(at, true);
+        break;
+      }
+      case "drag": {
+        // drag b3 to b7, drag "Card" to "Done"
+        const split = words.findIndex((word, at) => at > 1 && !word.quoted && word.text.toLowerCase() === "to");
+        if (split === -1 || words[split + 1] === undefined) return { lines: ['drag needs two things: drag b3 to b7, or drag "Card" to "Done"'] };
+        // A card is often plain text with no handle: then the words find it.
+        const place = async (word: Word | undefined): Promise<{ x: number; y: number } | string> => {
+          const handle = await this.#handle(word, "drag");
+          if (typeof handle === "string") return this.#point(handle, "drag");
+          if (word?.quoted !== true || !handle.error.startsWith("nothing here says")) return handle.error;
+          const at = await this.#call<{ x: number; y: number } | string>(`K.textPoint(${JSON.stringify(word.text)})`);
+          if (at === "none") return handle.error;
+          if (at === "several") return `several things say ${quote(word.text)}; use a handle from outline`;
+          return at;
+        };
+        const start = await place(words[1]);
+        if (typeof start === "string") return { lines: [start] };
+        const end = await place(words[split + 1]);
+        if (typeof end === "string") return { lines: [end] };
+        await this.#drag(start, end);
+        wait = 2500;
+        break;
+      }
+      case "upload": {
+        // upload "/path/to/file.pdf", or upload b4 "/path/to/file.pdf" when there are several file fields.
+        // The path, quoted or not; any other word but "to" / "in" names the field.
+        const pathWord = words.slice(1).find((word) => /^(\/|~\/|[A-Za-z]:\\)/.test(word.text)) ?? words.slice(1).filter((word) => word.quoted).at(-1);
+        const named = words.slice(1).filter((word) => word !== pathWord && !(!word.quoted && /^(to|into|in|on|the|file|field|input)$/i.test(word.text)));
+        const given = pathWord?.text;
+        if (given === undefined) return { lines: ['upload needs the file the user named, in quotes: upload "/Users/me/cv.pdf" (or upload b4 "/Users/me/cv.pdf")'] };
+        const path = resolvePath(given.startsWith("~/") ? homedir() + sep + given.slice(2) : given);
+        if (!isAbsolute(given) && !given.startsWith("~/")) return { lines: [`cannot upload ${quote(given)}: give the whole path of the file the user named`] };
+        if (SECRET_FILE.test(path.startsWith(homedir()) ? path.slice(homedir().length) : path)) return { lines: [`will not upload ${quote(path)}: it looks like a key, a secret or a hidden file. Ask the user to upload it in the browser window themselves.`] };
+        if (!existsSync(path) || !statSync(path).isFile()) return { lines: [`cannot upload ${quote(path)}: there is no such file`] };
+        let field = named.length > 0 ? await this.#handle(named[0], "upload") : null;
+        // Words that name no handle ("Choose file"): the page's only file field, if it has one.
+        if (field !== null && typeof field !== "string") {
+          if (!named[0]!.quoted || (await this.#call<string>("K.fileInput(null)")) !== "ok") return { lines: [field.error] };
+          field = null;
+        }
+        const ready = await this.#call<string>(`K.fileInput(${JSON.stringify(field)})`);
+        if (ready !== "ok") return { lines: [`cannot upload: ${ready === "gone" ? `${field} is not on this page` : ready}`] };
+        const chosen = await page.send("Runtime.evaluate", { expression: "window.__kadamUpload", returnByValue: false });
+        const objectId = (chosen.result as { objectId?: string } | undefined)?.objectId;
+        if (objectId === undefined) return { lines: ["cannot upload: the file field went away"] };
+        await page.send("DOM.setFileInputFiles", { files: [path], objectId });
+        await page.send("Runtime.evaluate", { expression: "delete window.__kadamUpload" }).catch(() => undefined);
+        prefix = [`chose ${quote(basename(path))} in the file field`];
+        wait = 2500;
+        break;
+      }
+      case "resize": {
+        // resize 375 812 (a phone), or resize alone to undo it.
+        const [width, height] = [Number(words[1]?.text), Number(words[2]?.text)];
+        if (words[1] === undefined) {
+          await page.send("Emulation.clearDeviceMetricsOverride");
+          prefix = ["the window size is back to its own"];
+        } else {
+          if (!Number.isInteger(width) || !Number.isInteger(height) || width < 200 || height < 200 || width > 4000 || height > 4000) return { lines: ["resize needs a width and a height in pixels: resize 375 812"] };
+          await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });
+          prefix = [`the page is now ${width} by ${height}`];
+        }
+        wait = 2000;
+        break;
+      }
       default:
-        return { lines: [`unknown step ${quote(verb)}; steps: open, click, type, press, select, scroll, hover, back, forward, reload, wait, accept, read, find, look, outline, tabs, tab 2`] };
+        return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading"]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
     }
     if (!(await this.#settle(wait))) await this.#learnLive();
     // A link that opened another tab: go with it.

@@ -13,12 +13,49 @@ export const chrome = findChrome();
 
 /** Serves test/fixtures on a free port; resolves to its origin and a stop function. */
 export async function serveFixtures() {
+  /** What forms sent to /submit, oldest first. */
+  const received = [];
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://x");
     const path = url.pathname;
     // /slow?ms=4000: answers after a while (a picture that takes long to come).
     if (path === "/slow") {
       setTimeout(() => response.writeHead(200, { "content-type": "image/gif" }).end(Buffer.from("R0lGODlhAQABAAAAACw=", "base64")), Number(url.searchParams.get("ms") ?? 3000));
+      return;
+    }
+    // POST /submit: a form sent here is kept (fields, and file names with their first bytes) and thanked.
+    if (path === "/submit" && request.method === "POST") {
+      const chunks = [];
+      request.on("data", (chunk) => chunks.push(chunk));
+      request.on("end", () => {
+        const body = Buffer.concat(chunks);
+        const type = request.headers["content-type"] ?? "";
+        const fields = {};
+        const files = {};
+        if (type.startsWith("multipart/form-data")) {
+          const boundary = "--" + /boundary=(.+)$/.exec(type)[1];
+          for (const part of body.toString("latin1").split(boundary).slice(1, -1)) {
+            const [head, ...rest] = part.split("\r\n\r\n");
+            const value = rest.join("\r\n\r\n").replace(/\r\n$/, "");
+            const name = /name="([^"]*)"/.exec(head)?.[1];
+            const filename = /filename="([^"]*)"/.exec(head)?.[1];
+            if (name === undefined) continue;
+            if (filename !== undefined) files[name] = { filename, size: value.length, start: value.slice(0, 40) };
+            else fields[name] = value;
+          }
+        } else {
+          for (const [name, value] of new URLSearchParams(body.toString("utf8"))) fields[name] = value;
+        }
+        received.push({ fields, files });
+        const thanks = `<!doctype html><title>Thanks</title><main><h1>Thanks, ${String(fields.name ?? "").replace(/[<&]/g, "")}</h1><p>We got your message.</p></main>`;
+        if (/json|fetch/.test(request.headers.accept ?? "") || request.headers["x-requested-with"] === "fetch") response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, name: fields.name ?? "" }));
+        else response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(thanks);
+      });
+      return;
+    }
+    // GET /api/ping: a small JSON answer, for the requests step.
+    if (path === "/api/ping") {
+      response.writeHead(200, { "content-type": "application/json" }).end('{"pong":true}');
       return;
     }
     const file = join(FIXTURES, path === "/" ? "index.html" : path.slice(1));
@@ -30,7 +67,7 @@ export async function serveFixtures() {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address();
-  return { origin: `http://127.0.0.1:${port}`, stop: () => new Promise((done) => server.close(done)) };
+  return { origin: `http://127.0.0.1:${port}`, received, stop: () => new Promise((done) => server.close(done)) };
 }
 
 export function tempProfile() {

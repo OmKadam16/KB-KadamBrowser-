@@ -33,6 +33,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findChrome } from "../dist/cdp.js";
+import { serveFixtures } from "../test/helpers.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "..", "dist", "cli.js");
@@ -60,6 +61,12 @@ const TASKS = [
   { name: "Books to Scrape", prompt: "On https://books.toscrape.com, open the book \"Tipping the Velvet\". What is its price?", check: /53\.74/ },
   { name: "TodoMVC", prompt: "On https://demo.playwright.dev/todomvc/ add the todos \"buy milk\" and \"walk the dog\", then mark \"buy milk\" as done. How many items are left?", check: /\b(1|one) (item|todo)|left: 1\b|\b1 left\b/i },
   { name: "Late text", prompt: "On https://the-internet.herokuapp.com/dynamic_loading/1 press Start and wait. What text appears?", check: /Hello World/i },
+  // D-60 form tasks: local pages from test/fixtures, test data only. `sent` checks what the local server received.
+  { name: "Contact form", prompt: ({ origin }) => `On ${origin}/contact.html send a message with the name Ada Lovelace, the email ada@example.com, the topic Support and the message "The printer is out of paper." What does the page say after sending?`,
+    check: /Thanks,? Ada Lovelace/i, sent: (got) => got.some((one) => one.fields.name === "Ada Lovelace" && one.fields.email === "ada@example.com" && one.fields.topic === "Support" && /printer is out of paper/i.test(one.fields.message ?? "")) },
+  { name: "Signup", prompt: ({ origin, cv }) => `On ${origin}/signup.html create an account with this test data: full name Ada Lovelace, email ada@example.com, the Pro plan, country Kenya, agree to the terms, attach the file ${cv} as the CV, and "Analyst." as about you. What does the page say at the end?`,
+    check: /Welcome,? Ada Lovelace/i, sent: (got) => got.some((one) => one.fields.name === "Ada Lovelace" && one.fields.plan === "pro" && one.fields.country === "Kenya" && one.fields.terms === "agreed" && one.files?.cv?.filename === "cv.txt") },
+  { name: "File upload", prompt: ({ cv }) => `On https://the-internet.herokuapp.com/upload upload the file ${cv}. What file name does the page show after uploading?`, check: /cv\.txt/i },
 ].filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
 
 const SUFFIX = " Use only the tools you have; do not guess from memory. Answer in one short sentence.";
@@ -117,12 +124,17 @@ const tokensOf = (result) => {
     if (model.includes(MODEL)) continue;
     side += (use.inputTokens ?? 0) + (use.cacheReadInputTokens ?? 0) + (use.cacheCreationInputTokens ?? 0) + (use.outputTokens ?? 0);
   }
-  return { input, output: usage.output_tokens ?? 0, side, cost: result.total_cost_usd ?? 0, turns: result.num_turns ?? 0, modelSeconds: (result.duration_api_ms ?? 0) / 1000 };
+  // Where the dollars go: input that is new, written to the cache, or read from it.
+  const split = { fresh: usage.input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0, cacheRead: usage.cache_read_input_tokens ?? 0 };
+  return { input, ...split, output: usage.output_tokens ?? 0, side, cost: result.total_cost_usd ?? 0, turns: result.num_turns ?? 0, modelSeconds: (result.duration_api_ms ?? 0) / 1000 };
 };
+
+// The form tasks' local site, and what it received.
+const site = REPORT === "" && TASKS.some((task) => typeof task.prompt === "function") ? await serveFixtures() : null;
 
 const rows = REPORT !== "" ? REPORT.split(",").flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : [];
 // Saved runs are scored again with today's checks.
-for (const row of rows) { const task = TASKS.find((candidate) => candidate.name === row.task); if (task !== undefined && !row.failed) row.right = task.check.test(row.answer); }
+for (const row of rows) { const task = TASKS.find((candidate) => candidate.name === row.task); if (task !== undefined && !row.failed) row.right = task.check.test(row.answer) && row.sent !== false; }
 for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter((arm) => ONLY.includes(arm))) {
   // With no tools, a web task makes the model write out a pretend tool call: only its fixed cost is measured.
   const ok = { name: "(just say OK)", prompt: "Say OK.", fixed: true };
@@ -134,11 +146,22 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     const label = AS !== "" ? AS : name;
     process.stderr.write(`${mode} / ${label} / ${task.name} ... `);
     const started = Date.now();
-    const result = await run(task.fixed ? task.prompt : task.prompt + SUFFIX, setup, work, mode);
+    // A test file to upload, inside the run's folder (Playwright's MCP uploads only from there).
+    const cv = join(work, "cv.txt");
+    writeFileSync(cv, "Ada Lovelace, analyst\n");
+    const prompt = typeof task.prompt === "function" ? task.prompt({ origin: site.origin, cv }) : task.prompt;
+    const seen = site?.received.length ?? 0;
+    const result = await run(task.fixed ? prompt : prompt + SUFFIX, setup, work, mode);
+    const sent = task.sent === undefined ? undefined : task.sent(site.received.slice(seen));
     const seconds = (Date.now() - started) / 1000;
     // browse's own time: the calls' milliseconds, from its trace.
     let browseSeconds = null;
-    if (existsSync(trace)) browseSeconds = readFileSync(trace, "utf8").trim().split("\n").filter(Boolean).reduce((sum, line) => sum + JSON.parse(line).ms, 0) / 1000;
+    // Each browse call: its steps, milliseconds by part, and answer length.
+    let calls = null;
+    if (existsSync(trace)) {
+      calls = readFileSync(trace, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+      browseSeconds = calls.reduce((sum, call) => sum + call.ms, 0) / 1000;
+    }
     try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Chrome may still be writing */ }
     if (result.error !== undefined || result.is_error) {
       const why = result.error ?? String(result.result ?? result.terminal_reason);
@@ -150,9 +173,10 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     const tokens = tokensOf(result);
     process.stderr.write(`${tokens.input + tokens.output + tokens.side} tokens, ${tokens.turns} turns, $${tokens.cost.toFixed(3)} (${seconds.toFixed(1)}s, model ${tokens.modelSeconds.toFixed(1)}s${browseSeconds !== null ? `, browse ${browseSeconds.toFixed(1)}s` : ""})\n`);
     const answer = String(result.result ?? "").replace(/\s+/g, " ");
-    rows.push({ arm: label, mode, task: task.name, answer: answer.slice(0, 160), right: task.fixed || name === "none" ? !!task.fixed : task.check.test(answer), seconds, browseSeconds, ...tokens });
+    rows.push({ arm: label, mode, task: task.name, answer: answer.slice(0, 160), right: task.fixed || name === "none" ? !!task.fixed : task.check.test(answer) && sent !== false, ...(sent !== undefined ? { sent } : {}), seconds, browseSeconds, ...(calls !== null ? { calls } : {}), ...tokens });
   }
 }
+await site?.stop();
 if (ROWS !== "") {
   writeFileSync(ROWS, JSON.stringify(rows));
   console.log(`wrote ${ROWS}`);

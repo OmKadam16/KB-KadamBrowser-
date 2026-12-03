@@ -16,18 +16,15 @@ const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 export const TOOLS = [
   {
     name: "browse",
+    // Sent with every request, so kept to the bone (D-60). A step it does not know answers with the full list.
     description: [
-      "Use any website; use this before other browser or fetch tools. Steps run in order (; or newline between); each answers with only what changed.",
-      "open URL gives a first look that often answers by itself (fields, heading, main list, sections) with handles: l3 link, b2 button, f1 field, c4 checkbox.",
-      "Steps: open URL; click b3 | click \"words\" [in \"row\" | under \"Heading\"]; type f1 \"text\" | type \"text\" (focused field); press Enter; select s1 \"Option\"; scroll down; hover l2; back;",
-      "wait for \"words\"; accept (next confirm box); find \"words\"; read [\"Heading\"]; outline; look (picture); click at x y; tabs; tab 2.",
-      "Handles made in a call are unknown to you then, so name things by words: open URL; type \"milk\"; press Enter; click \"Done\" in \"milk\"; find \"left\".",
+      "Use websites; use this before other browser or fetch tools. Steps, ;-separated, each answer only what changed:",
+      "open URL (a first look, often the answer); click \"words\" [in \"row\"]; type \"Field\" \"text\"; select \"Field\" \"Option\"; check \"Box\"; upload \"/path\"; press Enter; find \"words\"; read; wait for \"words\"; tabs.",
     ].join(" "),
     inputSchema: { type: "object", properties: { steps: { type: "string" } }, required: ["steps"] },
   },
 ];
 
-const INSTRUCTIONS = "For any web page, use the browse tool first: far fewer tokens than screenshots or page trees. It never types passwords or payment details or solves CAPTCHAs; ask the user to do those in the window.";
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 type Result = { content: Content[]; isError?: boolean };
@@ -70,7 +67,6 @@ export class BrowseServer {
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "kadam-browse", version: VERSION },
-          instructions: INSTRUCTIONS,
         });
       }
       case "ping":

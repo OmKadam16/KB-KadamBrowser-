@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign up</title>
+<style>.step[hidden]{display:none} .drop input{position:absolute;opacity:0;width:1px;height:1px} .drop{display:inline-block;padding:12px;border:2px dashed #888}</style></head>
+<body>
+<main>
+<h1>Sign up</h1>
+<form id="signup">
+  <section class="step" id="step1">
+    <h2>Step 1 of 3: You</h2>
+    <p><label for="name">Full name</label> <input id="name" name="name"></p>
+    <p><label for="email">Email</label> <input id="email" name="email" type="email"></p>
+    <p id="error1" role="alert"></p>
+    <button type="button" id="next1">Next</button>
+  </section>
+  <section class="step" id="step2" hidden>
+    <h2>Step 2 of 3: Plan</h2>
+    <fieldset><legend>Plan</legend>
+      <label><input type="radio" name="plan" value="free" checked> Free</label>
+      <label><input type="radio" name="plan" value="pro"> Pro</label>
+    </fieldset>
+    <p><label for="country">Country</label> <select id="country" name="country"><option value="">Choose</option><option>India</option><option>Japan</option><option>Kenya</option></select></p>
+    <p><label><input type="checkbox" id="terms" name="terms" value="agreed"> I agree to the terms</label></p>
+    <p id="error2" role="alert"></p>
+    <button type="button" id="back2">Back</button> <button type="button" id="next2">Next</button>
+  </section>
+  <section class="step" id="step3" hidden>
+    <h2>Step 3 of 3: About you</h2>
+    <p><label class="drop">Attach your CV <input type="file" name="cv"></label> <span id="chosen">No file chosen</span></p>
+    <p><label for="about">About you</label> <textarea id="about" name="about"></textarea></p>
+    <button type="button" id="back3">Back</button> <button type="submit">Create account</button>
+  </section>
+</form>
+<!-- A drop zone library's own field, hidden, outside the form (as Dropzone.js adds one). -->
+<input type="file" class="dz-hidden-input" style="visibility:hidden;position:absolute;top:0;left:0;height:0;width:0">
+<p id="done" role="status"></p>
+</main>
+<script>
+const show = (n) => { for (const i of [1, 2, 3]) document.getElementById("step" + i).hidden = i !== n; };
+const form = document.getElementById("signup");
+document.getElementById("next1").onclick = () => {
+  const ok = form.name.value.trim() !== "" && /@/.test(form.email.value);
+  document.getElementById("error1").textContent = ok ? "" : "Please give your name and email.";
+  if (ok) show(2);
+};
+document.getElementById("next2").onclick = () => {
+  const ok = form.country.value !== "" && form.terms.checked;
+  document.getElementById("error2").textContent = ok ? "" : "Choose a country and agree to the terms.";
+  if (ok) show(3);
+};
+document.getElementById("back2").onclick = () => show(1);
+document.getElementById("back3").onclick = () => show(2);
+form.cv.onchange = () => { document.getElementById("chosen").textContent = form.cv.files[0] ? "Chosen: " + form.cv.files[0].name : "No file chosen"; };
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const answer = await fetch("/submit", { method: "POST", body: new FormData(form), headers: { "x-requested-with": "fetch" } });
+  const { name } = await answer.json();
+  form.hidden = true;
+  document.getElementById("done").textContent = "Welcome, " + name + "! Your account is ready.";
+};
+</script>
+</body></html>
