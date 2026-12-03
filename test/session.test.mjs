@@ -49,7 +49,7 @@ test("the first look is short; outline, read and find give the rest", { skip }, 
 test("typing and pressing Enter say only what changed", { skip }, async () => {
   const { lines, failed } = await session.run('type f1 "shoes"; press Enter');
   assert.equal(failed, false);
-  assert.deepEqual(lines, ['> type f1 "shoes"', 'f1 "Search the shop": ="shoes"', "focus: f1", "> press Enter", 'says: "Found 3 results for shoes"']);
+  assert.deepEqual(lines, ['> type f1 "shoes"', 'f1: ="shoes"', "> press Enter", 'says: "Found 3 results for shoes"']);
 });
 
 test("a renamed button, a dialog, and a confirm box", { skip }, async () => {
@@ -181,7 +181,7 @@ test("whole titles in the main list; rows tell same-named things apart; read dro
   const guess = await session.run(`type "pet the dog"; press Enter; click ${next}`);
   assert.equal(guess.failed, true, text(guess.lines));
   assert.match(text(guess.lines), new RegExp(`several things are c…, and ${next} was not shown before this call: c\\d+ "Toggle" in "buy milk"`));
-  assert.match(text((await session.run(`click ${fresh}`)).lines), new RegExp(fresh + ' "Toggle" in "feed the cat": checked'));
+  assert.match(text((await session.run(`click ${fresh}`)).lines), new RegExp(`^${fresh}: checked$`, "m"));
   assert.match(text((await session.run('click the checkbox for "walk the dog"')).lines), /c\d+ "Toggle" in "walk the dog": checked/);
   assert.match(text((await session.run('click the button for "walk the dog"')).lines), /nothing here is a button in a row that says "walk the dog"/);
   // A word matches with or without its last "s".
@@ -202,4 +202,22 @@ test("the first look keeps short counts; wait for says what the page says when i
   const result = text((await session.run('wait for "Hello World" 1')).lines);
   assert.match(result, /cannot find "Hello World": after 1 seconds nothing on the page says it/);
   assert.match(result, /the page says now:\n[^]*Waiting for the server to answer/);
+});
+
+test("a page is read once its text is there, not when its pictures have come", { skip }, async () => {
+  const started = Date.now();
+  const first = text(await session.open(`${site.origin}/slow-picture.html`));
+  const took = Date.now() - started;
+  assert.match(first, /# Gallery/);
+  // The picture takes 4 seconds; the page's words do not wait for it.
+  assert.ok(took < 2500, `took ${took} ms`);
+  assert.ok(session.timings.settle === undefined || session.timings.settle < 2500);
+});
+
+test("each call says where its time went", { skip }, async () => {
+  await session.run(`open ${site.origin}/form.html`);
+  const timings = session.timings;
+  assert.ok(timings.navigate >= 0 && timings.settle >= 0 && timings.outline >= 0, JSON.stringify(timings));
+  await session.run("tabs");
+  assert.equal(session.timings.navigate, undefined, "timings are per call");
 });

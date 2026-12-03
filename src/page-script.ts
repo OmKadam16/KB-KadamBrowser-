@@ -614,22 +614,22 @@ function glance(events, max) {
   }
   if (listLine !== null) lines.push(listLine);
   if (sections.length > 0) {
-    const names = sections.slice(0, 16).map((event) => {
+    const names = sections.slice(0, 10).map((event) => {
       const link = items.find((item) => event.el.contains(item.el) && item.kind === "l");
       return link ? token(link) : quote(clip(event.text, 32));
     });
-    lines.push("#".repeat(level) + " " + names.join(" ") + (sections.length > 16 ? " +" + (sections.length - 16) : ""));
+    lines.push("#".repeat(level) + " " + names.join(" ") + (sections.length > 10 ? " +" + (sections.length - 10) : ""));
   }
   // Menus, side columns and footers: names and how many things each has.
   const parts = new Map();
   for (const event of items) { const part = sideOf(event.region); if (part !== null && !used.has(event)) parts.set(part.label, (parts.get(part.label) || 0) + 1); }
   if (parts.size > 0) {
     const named = [...parts].map(([label, count]) => label + " " + count);
-    lines.push("parts: " + named.slice(0, 10).join(", ") + (named.length > 10 ? " +" + (named.length - 10) : ""));
+    lines.push("parts: " + named.slice(0, 6).join(", ") + (named.length > 6 ? " +" + (named.length - 6) : ""));
   }
   for (const event of events.filter((event) => event.type === "frame").slice(0, 2)) lines.push(frameLine(event));
   const left = items.length - used.size;
-  if (left > 0) lines.push("(" + left + " more: click \"words\"; find \"words\"; read \"Section\"; outline)");
+  if (left > 0) lines.push("(" + left + " more: find \"words\" or outline)");
   return lines.slice(0, max);
 }
 

@@ -55,7 +55,8 @@ export class BrowseChrome {
     this.#process = child;
   }
 
-  static async start(options: { chrome: string; profile: string; headless: boolean }): Promise<BrowseChrome> {
+  /** `windowless`: start Chrome with no window yet (the first new tab opens one), for starting it early. */
+  static async start(options: { chrome: string; profile: string; headless: boolean; windowless?: boolean }): Promise<BrowseChrome> {
     mkdirSync(options.profile, { recursive: true });
     const portFile = join(options.profile, "DevToolsActivePort");
     // A window with this profile is already open: use it.
@@ -70,7 +71,8 @@ export class BrowseChrome {
     }
     const args = [
       "--remote-debugging-port=0", `--user-data-dir=${options.profile}`, "--no-first-run", "--no-default-browser-check",
-      "--window-size=1280,860", ...(options.headless ? ["--headless=new", "--hide-scrollbars", "--window-size=1280,800"] : []), "about:blank",
+      "--window-size=1280,860", ...(options.headless ? ["--headless=new", "--hide-scrollbars", "--window-size=1280,800"] : []),
+      ...(options.windowless === true && !options.headless ? ["--no-startup-window"] : ["about:blank"]),
     ];
     const child = spawn(options.chrome, args, { stdio: ["ignore", "ignore", "pipe"] });
     let output = "";
