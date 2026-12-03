@@ -190,7 +190,9 @@ bare request already costs 4,297 tokens, so the next round would save little.
 ### D-59 — Kadam browse in the user's own Chrome
 
 **Status:** approved by the user 2026-12-02 (option 1, `kadam-browse --attach`,
-opt-in; the own profile stays the default).
+opt-in; the own profile stays the default). Built and tested against a
+separate Chrome 2026-12-03; waiting on one real-profile test on the user's
+machine (see "Left" at the end).
 
 **Problem.** Kadam browse opens its own Chrome with its own profile
 (`~/Kadam/browse-profile`, D-57), so the user must sign in to sites again
@@ -257,8 +259,8 @@ socket. Then it:
   tabs those open;
 - uses one of the user's tabs only when named: `tab "words"` matches the title
   or address;
-- refuses downloads in its own tabs only (`Page.setDownloadBehavior`), not in
-  the whole browser, so the user's own downloads are untouched;
+- refuses downloads in its own tabs only, not in the whole browser, so the
+  user's own downloads are untouched (see 2026-12-03 below for how);
 - leaves Chrome and every tab open when it stops.
 
 The rules stay the same: no passwords, no payment details, no CAPTCHAs.
@@ -273,14 +275,58 @@ It was tested against a separate Chrome started with its own
 Allow dialog and the banner, which appear only in a Chrome whose user turned
 the switch on.
 
-**Left (paused 2026-12-02, carried on in a cloud session).** `npm run check`
-in `browse/` passes (36 tests, 4 of them for `--attach`); the default path is
-unchanged. Still to do:
-- run `npm run bench` (stopped before it finished; the default path did not
-  change);
-- the user tries it once on their own Chrome: turn on the switch, connect,
-  click Allow, and check the dialog and the banner;
-- check that a link opening a new tab from browse's tab is followed in attach
-  mode (the code is written but not tested);
-- decide whether the MCP instructions should mention `tab "words"` when
-  `--attach` is on (the first answer says it today).
+**Reviewed and finished (2026-12-03, cloud session).** Checked against the
+decision: it connects only through `DevToolsActivePort`, opens its own tab,
+lists and closes only its own tabs, and keeps the refusals. Fixed:
+- **Downloads were refused in the whole browser.** `Page.setDownloadBehavior`
+  on browse's tab applies to the browser's whole profile, not the tab: a
+  download the user started in their own tab was silently dropped while browse
+  was attached (seen in a test Chrome; it came back when browse let go). Now
+  browse sets no download behavior in the user's Chrome; each download that
+  begins in one of its tabs (`Page.downloadWillBegin`) is cancelled at once
+  (`Browser.cancelDownload`). Network, `download`-attribute and `data:`
+  downloads were all stopped before a file was written. A test checks both
+  sides: nothing saved from browse's tab, and the user's own download saved
+  while browse is attached.
+- **Waiting for Allow.** It is not documented whether Chrome holds the
+  socket's handshake or its first answer while its Allow box is open. Both now
+  share one 60-second wait that ends with "click Allow"; a refused connection
+  (Chrome closed, stale `DevToolsActivePort`) fails at once with the switch to
+  turn on. Before, a held handshake gave up after 10 seconds and wrongly said
+  Chrome was not listening.
+- **A tab the user named is used, never closed.** `close tab N` on it says it
+  is the user's tab; browse closes only tabs it opened.
+
+Tests (`test/attach.test.mjs`, 10, all against a separate Chrome with its
+own `--user-data-dir` and its own `HOME`): no file, a stale file and a
+malformed file each name the switch and use nothing else, also through the
+MCP server; a socket that never answers gives "click Allow"; its own tab; the
+password and payment refusals; downloads as above; a link with
+`target=_blank` from browse's tab is followed and the new tab is browse's; a
+CAPTCHA is reported; a named tab is used but not closed; Chrome and its tabs
+stay open when browse stops. `npm run check`: 42 tests pass.
+
+`npm run bench` was not run again: the cloud session's network allows none of
+the bench's sites. The default path did not change, so the 2026-12-02 numbers
+in `bench/BROWSE-RESULTS.md` stand.
+
+**Left: one test on the user's own Chrome.** What the user does once:
+1. In Chrome (144 or later), open `chrome://inspect/#remote-debugging` and
+   turn on remote debugging.
+2. Start browse with `--attach` (`claude mcp add kadam-browse -- node
+   <path>/dist/cli.js --attach`) and ask for any page.
+3. Click **Allow** in the box Chrome shows.
+
+What to check then, since it cannot be checked here:
+- the Allow box and the banner appear, and browse waits for Allow (and says
+  "click Allow" if it is not clicked within 60 seconds);
+- browse finds `DevToolsActivePort` in the everyday profile folder on that
+  machine (on a Mac, `~/Library/Application Support/Google/Chrome`);
+- a site the user is signed in to opens signed in, in browse's own tab;
+- a download in browse's tab is refused, and one the user starts in their own
+  tab still works (with "Ask where to save" on too, if they use it);
+- `tab "words"` takes the named tab, and stopping browse leaves Chrome and
+  every tab open.
+
+Still open, not blocking: whether the MCP instructions should mention
+`tab "words"` when `--attach` is on (the first answer says it today).

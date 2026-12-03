@@ -172,13 +172,16 @@ export class AttachedChrome {
   readonly #browser: Connection;
   /** Browse's own tabs: the ones it opened, the ones those opened, and ones the user named. */
   readonly #own = new Set<string>();
+  /** The user's tabs among those: named with tab "words"; browse uses them but never closes them. */
+  readonly #users = new Set<string>();
 
   private constructor(folder: string, browser: Connection) {
     this.profile = folder;
     this.#browser = browser;
   }
 
-  static async start(folder: string): Promise<AttachedChrome> {
+  /** `allowSeconds`: how long to wait for the user to click Allow (60; shorter in tests). */
+  static async start(folder: string, allowSeconds = 60): Promise<AttachedChrome> {
     const portFile = join(folder, "DevToolsActivePort");
     let text: string;
     try {
@@ -191,21 +194,31 @@ export class AttachedChrome {
     if (!Number.isInteger(port) || port <= 0 || port > 65535 || path === undefined || !path.startsWith("/")) {
       throw new Error(attachHelp(folder, `DevToolsActivePort says ${JSON.stringify(text.slice(0, 80))}`));
     }
+    // Chrome asks the user to Allow the connection. Whether it holds the socket's handshake or its first
+    // answer until then, both count against the same wait; a refused connection fails at once.
+    const deadline = Date.now() + allowSeconds * 1000;
+    const notAllowed = (): Error => new Error(`Chrome did not let browse in within ${allowSeconds} seconds: click Allow in the box Chrome shows, then try again. Nothing else was used instead.`);
     let browser: Connection;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connecting = Connection.connect(`ws://127.0.0.1:${port}${path}`);
     try {
       browser = await Promise.race([
-        Connection.connect(`ws://127.0.0.1:${port}${path}`),
-        sleep(10000).then(() => { throw new Error("no answer"); }),
+        connecting,
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(notAllowed()), allowSeconds * 1000); }),
       ]);
-    } catch {
+    } catch (error) {
+      // A socket that opens after we gave up is closed again.
+      void connecting.then((late) => late.close(), () => undefined);
+      if (error instanceof Error && error.message.startsWith("Chrome did not let browse in")) throw error;
       throw new Error(attachHelp(folder, "Chrome is not listening; it may have closed, or remote debugging was turned off"));
+    } finally {
+      clearTimeout(timer);
     }
-    // Chrome holds the connection until the user clicks Allow.
     try {
-      await browser.send("Target.getTargets", {}, 60000);
+      await browser.send("Target.getTargets", {}, Math.max(1000, deadline - Date.now()));
     } catch {
       browser.close();
-      throw new Error("Chrome did not let browse in within 60 seconds: click Allow in the box Chrome shows, then try again.");
+      throw notAllowed();
     }
     const chrome = new AttachedChrome(folder, browser);
     // A tab opened from one of browse's tabs (a link with target=_blank) is browse's too.
@@ -247,6 +260,7 @@ export class AttachedChrome {
     if (found.length === 0) return `none of your tabs says ${JSON.stringify(words)} in its title or address`;
     if (found.length > 1) return `${found.length} of your tabs say ${JSON.stringify(words)}: ${found.slice(0, 5).map((tab) => JSON.stringify(tab.title.slice(0, 40))).join(", ")}; say more words`;
     this.#own.add(found[0]!.id);
+    this.#users.add(found[0]!.id);
     return found[0]!;
   }
 
@@ -265,8 +279,13 @@ export class AttachedChrome {
     await this.#browser.send("Target.activateTarget", { targetId: id }).catch(() => undefined);
   }
 
+  /** True for a tab of the user's that browse was told to use. */
+  isUsers(id: string): boolean {
+    return this.#users.has(id);
+  }
+
   async closeTab(id: string): Promise<void> {
-    if (!this.#own.has(id)) return;
+    if (!this.#own.has(id) || this.#users.has(id)) return;
     await this.#browser.send("Target.closeTarget", { targetId: id }).catch(() => undefined);
     this.#own.delete(id);
   }
