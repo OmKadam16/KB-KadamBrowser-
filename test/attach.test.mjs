@@ -5,7 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
@@ -22,7 +22,7 @@ let child;
 let session;
 const text = (lines) => lines.join("\n");
 
-/** Files the separate Chrome downloaded (its HOME is a temp folder). */
+/** Files the separate Chrome downloaded (its download folder is a temp folder). */
 function downloaded() {
   return readdirSync(home, { withFileTypes: true, recursive: true }).filter((entry) => entry.isFile() && entry.name.startsWith("kadam-test")).map((entry) => entry.name);
 }
@@ -49,8 +49,11 @@ before(async () => {
   site = await serveFixtures();
   folder = tempProfile();
   home = tempProfile();
-  // "The user's Chrome", with one tab of theirs open. Its HOME is a temp folder, so its downloads land there.
-  child = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${folder}`, "--no-first-run", "--no-default-browser-check", `${site.origin}/counts.html`], { stdio: "ignore", env: { ...process.env, HOME: home } });
+  // "The user's Chrome", with one tab of theirs open. Its own download setting sends files to a temp folder
+  // (a temp HOME would do it on Linux, but Chrome on macOS stalls without the real HOME).
+  mkdirSync(join(folder, "Default"), { recursive: true });
+  writeFileSync(join(folder, "Default", "Preferences"), JSON.stringify({ download: { default_directory: home, prompt_for_download: false, directory_upgrade: true } }));
+  child = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${folder}`, "--no-first-run", "--no-default-browser-check", `${site.origin}/counts.html`], { stdio: "ignore" });
   for (let waited = 0; waited < 20000 && !existsSync(join(folder, "DevToolsActivePort")); waited += 100) await new Promise((done) => setTimeout(done, 100));
   await new Promise((done) => setTimeout(done, 500));
   session = new BrowseSession({ chrome, profile: folder, headless: false, attach: folder });
