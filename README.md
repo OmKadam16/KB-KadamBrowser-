@@ -128,21 +128,33 @@ To use the Chrome you already have open, with your sign-ins, start browse with
 claude mcp add kadam-browse -- node /full/path/to/kadam-browse/dist/cli.js --attach
 ```
 
-Once, in your Chrome (version 144 or later): open
-`chrome://inspect/#remote-debugging` and turn on remote debugging. Each time
-browse connects, Chrome asks you; click **Allow**. While browse is connected,
-Chrome shows a banner.
+What you do, once:
+
+1. In your Chrome (version 144 or later), open
+   `chrome://inspect/#remote-debugging` and turn on remote debugging.
+2. The first time browse connects, Chrome asks you: click **Allow**. It asks
+   again each time browse starts. Browse waits up to 60 seconds for it.
+
+While browse is connected, Chrome shows a banner.
 
 In your Chrome, browse opens a tab of its own and works there (and in the tabs
 it opens). It uses one of your other tabs only when you name it:
-`tab "words"` takes the tab whose title or address says them. It refuses
-downloads in its own tabs only. When it stops, your Chrome and its tabs stay
-open. Its rules are the same as below.
+`tab "words"` takes the tab whose title or address says them; it never closes
+a tab of yours. It refuses downloads in its tabs only: your own downloads in
+your own tabs still work while it is connected. When it stops, your Chrome and
+its tabs stay open. Its rules are the same as below.
 
 If Chrome cannot be reached (the switch is off, or Chrome is not running),
 browse says so and which switch to turn on; it does not open another browser
-instead. For another browser or profile, give its profile folder:
+instead. If you do not click Allow in time, it says to click Allow. For
+another browser or profile, give its profile folder:
 `--attach "/path/to/profile folder"`.
+
+`--attach` is tested against a separate Chrome with its own profile, not yet
+on a real signed-in one. What is still to check on your own Chrome: that the
+Allow box and the banner appear, that browse finds your Chrome's profile
+folder, that a site you are signed in to opens signed in, and that a download
+in browse's tab is refused while one in your own tab still works.
 
 To turn it off again, turn off the switch at `chrome://inspect/#remote-debugging`.
 

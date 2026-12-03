@@ -144,8 +144,13 @@ export class BrowseSession {
     await page.send("Page.enable");
     await page.send("Network.enable");
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PAGE_SCRIPT });
-    // In the user's own Chrome, downloads are refused in browse's tabs only, not in the whole browser.
-    if (this.#chrome!.attached) await page.send("Page.setDownloadBehavior", { behavior: "deny" }).catch(() => undefined);
+    // In the user's own Chrome, downloads are refused in browse's tabs only, not in the whole browser:
+    // Page.setDownloadBehavior (and Browser.setDownloadBehavior) would apply to the user's whole profile,
+    // so each download that starts in this tab is cancelled as it begins instead.
+    if (this.#chrome!.attached) {
+      const browser = await this.#chrome!.browser();
+      page.on("Page.downloadWillBegin", (params) => { void browser.send("Browser.cancelDownload", { guid: String(params.guid) }, 5000).catch(() => undefined); });
+    }
     // Frames from other sites (a cookie banner, an embedded form) run apart; attach to each.
     this.#frames.clear();
     page.on("Target.attachedToTarget", (params, parent) => {
@@ -812,6 +817,7 @@ export class BrowseSession {
       const tab = pick(action.close);
       if (tab === null) return [`there is no tab ${action.close}; there are ${tabs.length}`];
       if (tabs.length === 1) return ["cannot close the last tab"];
+      if (chrome instanceof AttachedChrome && chrome.isUsers(tab.id)) return [`tab ${action.close} is your own tab; browse closes only tabs it opened (close it yourself if you want it gone)`];
       await chrome.closeTab(tab.id);
       await sleep(200);
       tabs = await chrome.tabs();
