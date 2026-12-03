@@ -1,0 +1,834 @@
+// D-57: one agent's use of the browser: open, steps, read, find, look, tabs.
+//
+// Every step is answered with only what changed. A new page is answered with
+// its outline once, at the end of the steps that reached it.
+
+import { AttachedChrome, BrowseChrome, type Target } from "./chrome.js";
+import { type PageLink } from "./cdp.js";
+import { CAPTCHA, changedTemplates, describeChange, isNewPage, normalizeUrl, quote, splitSteps, splitWords, token, type Snapshot, type Word } from "./describe.js";
+import { PAGE_SCRIPT } from "./page-script.js";
+
+interface HandleState {
+  keys: Record<string, string>;
+  next: Record<string, number>;
+}
+
+export interface SessionOptions {
+  readonly chrome: string;
+  readonly profile: string;
+  readonly headless: boolean;
+  /** D-59: the folder of the user's own running Chrome to attach to (its DevToolsActivePort), instead of browse's own window. */
+  readonly attach?: string | undefined;
+  /** Lines of outline at most (default 80). */
+  readonly maxLines?: number;
+}
+
+const KEYS: Readonly<Record<string, { key: string; code: string; keyCode: number; text?: string }>> = {
+  enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" }, tab: { key: "Tab", code: "Tab", keyCode: 9 },
+  escape: { key: "Escape", code: "Escape", keyCode: 27 }, esc: { key: "Escape", code: "Escape", keyCode: 27 },
+  space: { key: " ", code: "Space", keyCode: 32, text: " " }, backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
+  delete: { key: "Delete", code: "Delete", keyCode: 46 }, arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+  arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 }, arrowleft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+  arrowright: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 }, down: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+  up: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 }, left: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+  right: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 }, home: { key: "Home", code: "Home", keyCode: 36 },
+  end: { key: "End", code: "End", keyCode: 35 }, pageup: { key: "PageUp", code: "PageUp", keyCode: 33 },
+  pagedown: { key: "PageDown", code: "PageDown", keyCode: 34 },
+};
+const MODIFIERS: Readonly<Record<string, number>> = { alt: 1, option: 1, control: 2, ctrl: 2, meta: 4, cmd: 4, command: 4, shift: 8 };
+
+/** A step that did not do what was asked: the steps after it are not run. */
+const FAILED = /^(cannot |nothing here |will not |several things |no option |unknown step|[a-z]\d+ is not on this page|(click|hover|type|select|press|find|scroll|wait|open|read|look|tab|close)( at)? needs |there is no (page|tab)|wait takes|failed: )/;
+
+interface Frame { readonly session: string; readonly id: string; url: string }
+interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+const FRAME_SKIP = /doubleclick|googlesyndication|googleads|adservice|amazon-adsystem|adnxs|criteo|taboola|outbrain|moatads|recaptcha|hcaptcha|challenges\.cloudflare|turnstile|arkoselabs|funcaptcha|captcha/i;
+
+/** Runs on a frame's element: where its content starts in the window, and whether it shows. */
+const FRAME_BOX = `function () {
+  const box = this.getBoundingClientRect();
+  let x = box.left + this.clientLeft, y = box.top + this.clientTop;
+  for (let win = this.ownerDocument.defaultView; win && win !== window && win.frameElement; win = win.frameElement.ownerDocument.defaultView) {
+    const outer = win.frameElement.getBoundingClientRect();
+    x += outer.left + win.frameElement.clientLeft; y += outer.top + win.frameElement.clientTop;
+  }
+  return { x, y, width: box.width, height: box.height, shown: box.width > 2 && box.height > 2 && this.checkVisibility({ opacityProperty: true, visibilityProperty: true }) };
+}`;
+
+export interface Picture {
+  readonly data: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface StepResult {
+  lines: string[];
+  after?: Snapshot;
+  moved?: boolean;
+  /** The step showed the page (read, find, look, outline): no outline is needed after it. */
+  shown?: boolean;
+  image?: Picture;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** click the checkbox for "buy milk": the kinds a step can name. */
+const KINDS = /\b(checkbox|check box|box|toggle|radio|button|link|field)\b/i;
+
+export class BrowseSession {
+  readonly #options: SessionOptions;
+  #chrome: BrowseChrome | AttachedChrome | null = null;
+  #page: PageLink | null = null;
+  #tab = "";
+  #state: HandleState = { keys: {}, next: {} };
+  /** Notes from events (native boxes, downloads) since the last step. */
+  #notes: string[] = [];
+  #acceptNext = false;
+  #requests = new Map<string, number>();
+  #introduced = false;
+  /** Picture pixels per window pixel in the last look at the window, for `click at x y`. */
+  #lookScale = 1;
+  /** The page as the last call left it, and the templates of text it changes by itself. */
+  #last: Snapshot | null = null;
+  /** Handles the agent could have seen before this call: a handle new in this call is a guess. */
+  #known = new Set<string>();
+  #now: Snapshot | null = null;
+  #live = new Set<string>();
+  #liveDoc = "";
+  /** Frames from other sites inside the tab, by their DevTools session. */
+  #frames = new Map<string, Frame>();
+
+  constructor(options: SessionOptions) {
+    this.#options = options;
+  }
+
+  get chrome(): BrowseChrome | AttachedChrome | null {
+    return this.#chrome;
+  }
+
+  async #ensure(): Promise<PageLink> {
+    if (this.#chrome === null) {
+      if (this.#options.attach !== undefined) {
+        // The user's own Chrome: browse opens its own tab and leaves the user's tabs alone.
+        this.#chrome = await AttachedChrome.start(this.#options.attach);
+        await this.#attach(await this.#chrome.newTab("about:blank"));
+        return this.#page!;
+      }
+      this.#chrome = await BrowseChrome.start({ chrome: this.#options.chrome, profile: this.#options.profile, headless: this.#options.headless });
+      try {
+        const browser = await this.#chrome.browser();
+        await browser.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
+        browser.on("Browser.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? params.url ?? "a file"))} was refused; downloads need the user's permission (they can download it in the window)`));
+      } catch {
+        // Older browsers: downloads are still reported by the page.
+      }
+      const tabs = await this.#chrome.tabs();
+      await this.#attach(tabs[0] ?? (await this.#chrome.newTab("about:blank")));
+    }
+    if (this.#page === null || this.#page.closed) {
+      const tabs = await this.#chrome.tabs();
+      await this.#attach(tabs.find((tab) => tab.id === this.#tab) ?? tabs[0] ?? (await this.#chrome.newTab("about:blank")));
+    }
+    return this.#page!;
+  }
+
+  async #attach(target: Target): Promise<void> {
+    this.#page?.close();
+    const page = await this.#chrome!.page(target);
+    this.#page = page;
+    this.#tab = target.id;
+    this.#requests.clear();
+    await page.send("Page.enable");
+    await page.send("Network.enable");
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PAGE_SCRIPT });
+    // In the user's own Chrome, downloads are refused in browse's tabs only, not in the whole browser.
+    if (this.#chrome!.attached) await page.send("Page.setDownloadBehavior", { behavior: "deny" }).catch(() => undefined);
+    // Frames from other sites (a cookie banner, an embedded form) run apart; attach to each.
+    this.#frames.clear();
+    page.on("Target.attachedToTarget", (params, parent) => {
+      const info = params.targetInfo as { type: string; targetId: string; url: string };
+      const session = String(params.sessionId);
+      if (info.type === "iframe" && parent === undefined) this.#frames.set(session, { session, id: info.targetId, url: info.url });
+      void (async () => {
+        if (info.type === "iframe") await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PAGE_SCRIPT }, 5000, session).catch(() => undefined);
+        await page.send("Runtime.runIfWaitingForDebugger", {}, 5000, session).catch(() => undefined);
+      })();
+    });
+    page.on("Target.detachedFromTarget", (params) => { this.#frames.delete(String(params.sessionId)); });
+    page.on("Target.targetInfoChanged", (params) => {
+      const info = params.targetInfo as { targetId: string; url: string };
+      for (const frame of this.#frames.values()) if (frame.id === info.targetId) frame.url = info.url;
+    });
+    await page.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }).catch(() => undefined);
+    page.on("Page.javascriptDialogOpening", (params) => {
+      const type = String(params.type);
+      const message = String(params.message ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+      const accept = type === "alert" || this.#acceptNext;
+      this.#acceptNext = false;
+      void page.send("Page.handleJavaScriptDialog", { accept }).catch(() => undefined);
+      this.#notes.push(type === "alert" ? `the page showed an alert: ${quote(message)} (closed)` : `the page asked (${type}): ${quote(message)}; ${accept ? "accepted" : "cancelled. Add the step `accept` before the step that asks, to say yes"}`);
+    });
+    page.on("Page.downloadWillBegin", (params) => this.#notes.push(`a download of ${quote(String(params.suggestedFilename ?? "a file"))} was refused; downloads need the user's permission`));
+    page.on("Network.requestWillBeSent", (params) => {
+      if (/^(Document|XHR|Fetch)$/.test(String(params.type))) this.#requests.set(String(params.requestId), Date.now());
+    });
+    const done = (params: Record<string, unknown>): void => { this.#requests.delete(String(params.requestId)); };
+    page.on("Network.loadingFinished", done);
+    page.on("Network.loadingFailed", done);
+    if (!this.#options.headless) await page.send("Page.bringToFront").catch(() => undefined);
+  }
+
+  /** Runs a call on the page script, installing it when the document is new. */
+  async #call<T>(expression: string, timeout = 15000): Promise<T> {
+    const page = await this.#ensure();
+    let last: unknown = null;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        return await page.evaluate<T>(`${PAGE_SCRIPT}; (() => { const K = window.__kadamBrowse; return ${expression}; })()`, timeout);
+      } catch (error) {
+        last = error;
+        // Between documents: try again in a moment.
+        if (!/context|navigat|destroyed|Cannot find/i.test(String(error))) throw error;
+        await sleep(150);
+      }
+    }
+    throw last instanceof Error ? last : new Error(String(last));
+  }
+
+  /** Runs a call on the page script inside a frame from another site. */
+  async #frameCall<T>(frame: Frame, expression: string): Promise<T> {
+    let scope = "";
+    try { scope = `${new URL(frame.url).origin}|`; } catch { /* about:blank */ }
+    return this.#page!.evaluate<T>(`${PAGE_SCRIPT}; (() => { const K = window.__kadamBrowse; K.scope = ${JSON.stringify(scope)}; return ${expression}; })()`, 5000, frame.session);
+  }
+
+  /** The frames from other sites worth using: shown, not too small, not ads or human checks. */
+  async #usableFrames(): Promise<{ frame: Frame; box: Box }[]> {
+    const page = this.#page;
+    if (page === null || this.#frames.size === 0) return [];
+    const out: { frame: Frame; box: Box }[] = [];
+    for (const frame of this.#frames.values()) {
+      if (!/^https?:/.test(frame.url) || FRAME_SKIP.test(frame.url) || out.length >= 4) continue;
+      try {
+        const owner = await page.send("DOM.getFrameOwner", { frameId: frame.id }, 3000);
+        const node = await page.send("DOM.resolveNode", { backendNodeId: owner.backendNodeId }, 3000);
+        const objectId = (node.object as { objectId: string }).objectId;
+        const result = await page.send("Runtime.callFunctionOn", { objectId, returnByValue: true, functionDeclaration: FRAME_BOX }, 3000);
+        const box = (result.result as { value: Box & { shown: boolean } }).value;
+        if (box.shown && box.width * box.height >= 10000) out.push({ frame, box });
+      } catch { /* gone, or inside another frame from another site */ }
+    }
+    return out;
+  }
+
+  /**
+   * A call about one handle: on the page, and when the page does not know it, in
+   * each frame from another site. The frame's box comes with it, for clicks.
+   */
+  async #callFor<T>(handle: string, expression: string, missing: (value: T) => boolean): Promise<{ value: T; box: Box | null }> {
+    const value = await this.#call<T>(expression);
+    if (!missing(value)) return { value, box: null };
+    for (const { frame, box } of await this.#usableFrames()) {
+      try {
+        const inner = await this.#frameCall<T>(frame, expression);
+        if (!missing(inner)) return { value: inner, box };
+      } catch { /* the frame went away */ }
+    }
+    return { value, box: null };
+  }
+
+  /** Waits until the page has loaded and stopped changing for a moment (at most `max` ms). */
+  /**
+   * Waits until the page is loaded and stops changing. True when it went quiet;
+   * false when it is loaded but keeps changing by itself (a clock, a feed), or time ran out.
+   */
+  async #settle(max: number): Promise<boolean> {
+    const page = await this.#ensure();
+    const started = Date.now();
+    let last = -2;
+    let quiet = 0;
+    let calm = 0;
+    while (Date.now() - started < max) {
+      await sleep(100);
+      let state: [string, number];
+      try {
+        state = await page.evaluate<[string, number]>("[document.readyState, window.__kadamBrowse ? window.__kadamBrowse.mutations : -1]", 3000);
+      } catch {
+        quiet = 0;
+        continue;
+      }
+      const now = Date.now();
+      const busy = [...this.#requests.values()].some((at) => now - at < 3000);
+      if (state[0] === "complete" && !busy) {
+        // Loaded, nothing loading, yet changing for 1.5 seconds: it changes by itself.
+        if (++calm >= 15) return false;
+        if (state[1] === last) { if (++quiet >= 3) return true; } else quiet = 0;
+      } else { quiet = 0; calm = 0; }
+      last = state[1];
+    }
+    return false;
+  }
+
+  /** On a page that keeps changing: two looks apart, and the text that changed between them is "live". */
+  async #learnLive(): Promise<void> {
+    const first = await this.#snapshot();
+    // Learned per document: another page starts afresh.
+    if (first.doc !== this.#liveDoc) { this.#live.clear(); this.#liveDoc = first.doc; }
+    await sleep(700);
+    const second = await this.#snapshot();
+    if (!isNewPage(first, second)) for (const changed of changedTemplates(first, second)) this.#live.add(changed);
+  }
+
+  async #snapshot(): Promise<Snapshot> {
+    const result = await this.#call<{ state: HandleState; snapshot: Snapshot }>(`K.observe(${JSON.stringify(this.#state)})`);
+    this.#state = result.state;
+    const snapshot = result.snapshot;
+    // Things in frames from other sites are part of the page the agent sees.
+    for (const { frame } of await this.#usableFrames()) {
+      try {
+        const inner = await this.#frameCall<{ state: HandleState; snapshot: Snapshot }>(frame, `K.observe(${JSON.stringify(this.#state)})`);
+        this.#state = inner.state;
+        Object.assign(snapshot.things, inner.snapshot.things);
+        (snapshot.blocks as string[]).push(...inner.snapshot.blocks);
+        (snapshot.alerts as string[]).push(...inner.snapshot.alerts);
+      } catch { /* the frame went away */ }
+    }
+    return snapshot;
+  }
+
+  /** The outline: short on the first look; `full` lists everything; `only` one part. */
+  async #outline(only?: string, full = false): Promise<string[]> {
+    const max = only !== undefined ? 400 : full ? this.#options.maxLines ?? 120 : 40;
+    const result = await this.#call<{ state: HandleState; lines: string[]; captcha: boolean }>(`K.outline(${JSON.stringify(this.#state)}, ${max}, ${JSON.stringify(only ?? null)}, ${full})`);
+    this.#state = result.state;
+    const head = await this.#call<{ url: string; title: string }>("({ url: location.href, title: document.title })");
+    const lines = [...result.lines];
+    for (const { frame } of await this.#usableFrames()) {
+      let origin = "";
+      try { origin = new URL(frame.url).origin; } catch { continue; }
+      const at = lines.findIndex((line) => line.startsWith("frame") && line.includes(` open ${origin}`));
+      if (at === -1) continue;
+      try {
+        const inner = await this.#frameCall<{ state: HandleState; line: string; text: string }>(frame, `K.frameItems(${JSON.stringify(this.#state)}, ${only !== undefined || full ? 40 : 8})`);
+        this.#state = inner.state;
+        const title = /^frame( "[^"]*")?/.exec(lines[at]!)?.[1] ?? "";
+        lines[at] = `frame${title} from ${new URL(frame.url).host}: ${inner.line !== "" ? inner.line : quote(inner.text)}`;
+      } catch { /* the frame went away */ }
+    }
+    return [`page ${quote(head.title)} ${head.url}`, ...(result.captcha ? [CAPTCHA] : []), ...lines];
+  }
+
+  #intro(): string[] {
+    if (this.#introduced || this.#chrome === null) return [];
+    this.#introduced = true;
+    if (this.#chrome.attached) return [`browser: your own Chrome; browse works in its own tab and uses another tab of yours only when you name it (tab "words"). It never types passwords or payment details.`];
+    if (this.#options.headless) return [];
+    return [`browser: a Chrome window with the Kadam profile at ${this.#chrome.profile}; sign in to sites there yourself (browse never types passwords). Delete that folder to forget every sign-in.`];
+  }
+
+  /** `browse_open`: loads the page (or, with no URL, outlines the open one). */
+  async open(given?: string): Promise<string[]> {
+    const page = await this.#ensure();
+    if (given !== undefined && given.trim() !== "") {
+      const url = normalizeUrl(given);
+      if (url === null) return [`cannot open ${quote(given)}: only http, https and file addresses`];
+      const result = await page.send("Page.navigate", { url }, 30000);
+      if (typeof result.errorText === "string" && result.errorText !== "") return [`cannot open ${url}: ${result.errorText}`];
+      if (!(await this.#settle(12000))) await this.#learnLive();
+    }
+    const lines = [...this.#intro(), ...(await this.#outline())];
+    // What the caller has now seen: handles from here on are not guesses.
+    this.#last = await this.#snapshot();
+    return [...lines, ...this.#takeNotes()];
+  }
+
+  #takeNotes(): string[] {
+    const notes = [...new Set(this.#notes)];
+    this.#notes = [];
+    return notes;
+  }
+
+  /** `browse_do`: runs the steps; each answers with what changed. `afterStep` is for the benchmark. */
+  async run(text: string, afterStep?: (step: string) => Promise<void>): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
+    await this.#ensure();
+    const steps = splitSteps(text);
+    const images: Picture[] = [];
+    if (steps.length === 0) return { lines: ["no steps; for example: open example.com; click b3; type f1 \"words\"; press Enter"], failed: true, images };
+    const lines: string[] = [...this.#intro()];
+    const start = await this.#snapshot();
+    this.#known = new Set(Object.keys(this.#last?.things ?? {}));
+    let current = start;
+    let failed = false;
+    let moved = false;
+    for (const [index, step] of steps.entries()) {
+      lines.push(`> ${step}`);
+      const earlier = index === 0 ? this.#last : current;
+      if (earlier !== null) {
+        // Changes the page made by itself since the last step are said apart, not as this step's,
+        // and text that changes by itself (a clock, a counter) is left out from then on.
+        const fresh = index === 0 ? current : await this.#snapshot();
+        if (!isNewPage(earlier, fresh)) {
+          const meanwhile = describeChange(earlier, fresh, this.#live);
+          for (const changed of changedTemplates(earlier, fresh)) this.#live.add(changed);
+          if (meanwhile[0] !== "nothing changed") lines.push(`(changed since the last step: ${meanwhile.slice(0, 2).join("; ")}${meanwhile.length > 2 ? "; …" : ""})`);
+        }
+        current = fresh;
+      }
+      let said: string[];
+      let after: Snapshot;
+      if (/^(open|new tab)\b/i.test(step)) this.#known = new Set();
+      this.#now = current;
+      try {
+        const result = await this.#step(step, current);
+        said = result.lines;
+        after = result.after ?? current;
+        if (result.moved) moved = true;
+        // Reading, finding or looking at the new page answers instead of its outline.
+        if (result.shown) moved = false;
+        if (result.image !== undefined) images.push(result.image);
+      } catch (error) {
+        said = [`failed: ${error instanceof Error ? error.message : String(error)}`];
+        after = current;
+      }
+      lines.push(...said);
+      current = after;
+      if (said.some((line) => FAILED.test(line))) {
+        failed = true;
+        if (index < steps.length - 1) lines.push(`(stopped: ${steps.length - index - 1} later ${steps.length - index - 1 === 1 ? "step was" : "steps were"} not run)`);
+        break;
+      }
+      if (afterStep !== undefined) await afterStep(step);
+    }
+    if (moved && !failed) {
+      const outline = await this.#outline();
+      // "now at URL" already said where; the outline's own first line would say it again.
+      const at = [...lines].reverse().find((line) => line.startsWith("now at "));
+      const url = /^page .* (\S+)$/.exec(outline[0] ?? "")?.[1];
+      lines.push(...(at !== undefined && url !== undefined && at.includes(url) ? outline.slice(1) : outline));
+    }
+    this.#last = current;
+    return { lines, failed, images };
+  }
+
+  /** A handle, or the one thing the words name; `near` picks among several by where each is ("in", "under"). */
+  async #handle(word: Word | undefined, verb: string, near?: string): Promise<string | { error: string }> {
+    if (word === undefined) return { error: `${verb} needs a handle like b3, or the words in quotes, like ${verb} "Sign in"` };
+    if (!word.quoted && /^[a-z]\d+$/.test(word.text)) return this.#guessed(word.text, verb) ?? word.text;
+    if (!word.quoted) return { error: `${verb} needs a handle like b3, or words in quotes: ${verb} "${word.text}"` };
+    let handles = await this.#call<string[]>(`K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)}, false)`);
+    if (handles.length === 0) {
+      for (const { frame } of await this.#usableFrames()) {
+        try { handles = await this.#frameCall<string[]>(frame, `K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)}, false)`); } catch { continue; }
+        if (handles.length > 0) break;
+      }
+    }
+    if (handles.length === 1) return handles[0]!;
+    // Several links to one address are one choice.
+    if (handles.length > 1 && (await this.#call<boolean>(`K.sameLink(${JSON.stringify(handles)})`))) return handles[0]!;
+    if (handles.length === 0) return { error: `nothing here says ${quote(word.text)}; find with fewer words, or outline` };
+    const places = await this.#call<string[]>(`K.places(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)})`);
+    if (near !== undefined) {
+      const want = near.toLowerCase();
+      const picked = places.filter((place) => place.slice(place.indexOf(" ") + 1).toLowerCase().includes(want));
+      if (picked.length === 1) return picked[0]!.split(" ")[0]!;
+      if (picked.length === 0) return { error: `nothing that says ${quote(word.text)} is near ${quote(near)}: ${places.slice(0, 6).join(", ")}; use a handle` };
+    }
+    return { error: `several things say ${quote(word.text)}: ${places.slice(0, 6).join(", ")}${places.length > 6 ? ` +${places.length - 6} more` : ""}; use a handle, or ${verb} ${quote(word.text)} in "words"` };
+  }
+
+  /** A handle first given out in this same call, when several things of its kind are here, is a guess: say which there are. */
+  #guessed(handle: string, verb: string): { error: string } | null {
+    const things = this.#now?.things ?? {};
+    if (this.#known.has(handle) || things[handle] === undefined) return null;
+    const same = Object.keys(things).filter((other) => other[0] === handle[0]);
+    if (same.length <= 1) return null;
+    const list = same.slice(0, 6).map((other) => token(other, things[other]!)).join(", ");
+    return { error: `several things are ${handle[0]}…, and ${handle} was not shown before this call: ${list}${same.length > 6 ? ` +${same.length - 6} more` : ""}; ${verb} one of these, or ${verb} "words"` };
+  }
+
+  async #point(handle: string, verb: string): Promise<{ x: number; y: number } | string> {
+    const found = await this.#callFor<{ x: number; y: number } | string>(handle, `K.point(${JSON.stringify(handle)})`, (value) => value === "gone");
+    const at = typeof found.value === "string" || found.box === null ? found.value : { x: found.value.x + found.box.x, y: found.value.y + found.box.y };
+    if (at === "gone") return `${handle} is not on this page; outline shows what is`;
+    if (typeof at === "string") return `cannot ${verb} ${handle}: ${at}`;
+    return at;
+  }
+
+  async #mouse(at: { x: number; y: number }, click: boolean): Promise<void> {
+    const page = this.#page!;
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+    if (!click) return;
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at.x, y: at.y, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at.x, y: at.y, button: "left", clickCount: 1 });
+  }
+
+  async #key(name: string): Promise<string | null> {
+    const parts = name.split("+");
+    const main = parts.pop()!;
+    let modifiers = 0;
+    for (const part of parts) {
+      const bit = MODIFIERS[part.toLowerCase()];
+      if (bit === undefined) return `unknown key ${quote(part)}`;
+      modifiers |= bit;
+    }
+    const known = KEYS[main.toLowerCase()];
+    const page = this.#page!;
+    if (known !== undefined) {
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: known.key, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers, ...(known.text !== undefined && (modifiers & 6) === 0 ? { text: known.text } : {}) });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: known.key, code: known.code, windowsVirtualKeyCode: known.keyCode, modifiers });
+      return null;
+    }
+    if ([...main].length === 1) {
+      const upper = main.toUpperCase();
+      const code = /[a-z]/i.test(main) ? `Key${upper}` : /\d/.test(main) ? `Digit${main}` : "";
+      const typed = (modifiers & 6) === 0 ? { text: modifiers & 8 ? upper : main } : {};
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: main, code, windowsVirtualKeyCode: upper.charCodeAt(0), modifiers, ...typed });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: main, code, windowsVirtualKeyCode: upper.charCodeAt(0), modifiers });
+      return null;
+    }
+    return `unknown key ${quote(main)}; keys: Enter, Tab, Escape, Space, Backspace, Delete, arrows, Home, End, PageUp, PageDown, a letter, with Shift+, Control+, Alt+, Meta+`;
+  }
+
+  /** Steps that look at the page without changing it: read, find, look, outline, tabs. */
+  async #view(verb: string, words: Word[], line: string, before: Snapshot): Promise<StepResult | null> {
+    const rest = words.slice(1);
+    switch (verb) {
+      case "read": {
+        let from: number | undefined;
+        let handles = false;
+        const parts = [...rest];
+        const at = parts.findIndex((word) => !word.quoted && word.text === "from");
+        if (at !== -1) { from = Number(parts[at + 1]?.text); parts.splice(at, 2); }
+        if (parts.length > 0 && !parts.at(-1)!.quoted && parts.at(-1)!.text === "handles") { handles = true; parts.pop(); }
+        const target = parts.length === 0 ? undefined
+          : parts.length > 1 && !parts[0]!.quoted ? `${parts[0]!.text} ${quote(parts.slice(1).map((word) => word.text).join(" "))}`
+          : parts[0]!.text;
+        const options: { handles?: boolean; from?: number } = {};
+        if (handles) options.handles = true;
+        if (from !== undefined && Number.isFinite(from)) options.from = from;
+        return { lines: await this.read(target, options), after: await this.#snapshot(), shown: true };
+      }
+      case "find": {
+        const wanted = rest.map((word) => word.text).join(" ");
+        if (wanted === "") return { lines: ["find needs words: find \"Sign in\""] };
+        return { lines: await this.find(wanted), after: before, shown: true };
+      }
+      case "look": {
+        const picture = await this.look(rest[0]?.text);
+        if (typeof picture === "string") return { lines: [picture] };
+        if (rest[0] === undefined) {
+          const width = await this.#call<number>("innerWidth");
+          this.#lookScale = picture.width / Math.max(1, width);
+          return { lines: [`a picture of the window, ${picture.width} by ${picture.height}px; click at x y uses its pixels`], after: before, image: picture, shown: true };
+        }
+        return { lines: [`a picture of ${rest[0].text}, ${picture.width} by ${picture.height}px`], after: before, image: picture, shown: true };
+      }
+      case "outline": {
+        if (rest.length > 0) return { lines: await this.read(rest.map((word) => (word.quoted ? quote(word.text) : word.text)).join(" ")), after: before, shown: true };
+        return { lines: await this.#outline(undefined, true), after: await this.#snapshot(), shown: true };
+      }
+      case "tabs":
+        return { lines: await this.tabs(), after: before };
+      case "tab": {
+        if (rest[0]?.quoted === true) return { lines: await this.tabs({ adopt: rest[0].text }), after: await this.#snapshot(), shown: true };
+        const number = Number(rest[0]?.text);
+        if (!Number.isInteger(number)) return { lines: ["tab needs a number from tabs: tab 2"] };
+        const said = await this.tabs({ switchTo: number });
+        return { lines: said, after: await this.#snapshot(), shown: true };
+      }
+      case "new":
+      case "close": {
+        if (rest[0]?.text !== "tab") return null;
+        const said = verb === "new" ? await this.tabs({ open: rest[1]?.text ?? "about:blank" }) : await this.tabs({ close: Number(rest[1]?.text) });
+        return { lines: said, after: await this.#snapshot(), shown: verb === "new" };
+      }
+      default:
+        void line;
+        return null;
+    }
+  }
+
+  /** One step; `after` is the page afterwards, `moved` when it is another page. */
+  async #step(line: string, before: Snapshot): Promise<StepResult> {
+    const words = splitWords(line);
+    const verb = (words[0]?.text ?? "").toLowerCase();
+    const page = this.#page!;
+    const view = await this.#view(verb, words, line, before);
+    if (view !== null) return view;
+    const tabsBefore = new Set((await this.#chrome!.tabs()).map((tab) => tab.id));
+    let prefix: string[] = [];
+    let wait = 4000;
+    switch (verb) {
+      case "click":
+      case "hover": {
+        // A place in the last picture of the window: for maps, canvases and games.
+        if (words[1]?.text === "at" && !words[1].quoted) {
+          const [x, y] = words.slice(2).map((word) => word.text).join(" ").split(/[\s,]+/).map(Number);
+          if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y)) return { lines: [`${verb} at needs two numbers from the last look: ${verb} at 320 200`] };
+          await this.#mouse({ x: x / this.#lookScale, y: y / this.#lookScale }, verb === "click");
+          if (verb === "hover") wait = 1500;
+          break;
+        }
+        // click the checkbox for "buy milk": a kind of thing, picked by the words of its row.
+        const kind = !words[1]?.quoted && !/^[a-z]\d+$/.test(words[1]?.text ?? "") ? KINDS.exec(words.filter((word) => !word.quoted).map((word) => word.text).join(" "))?.[1]?.toLowerCase() : undefined;
+        const row = words.find((word) => word.quoted);
+        if (kind !== undefined && row !== undefined) {
+          const letter = /box|toggle|radio/.test(kind) ? "c" : kind === "button" ? "b" : kind === "link" ? "l" : "f";
+          const found = await this.#call<string[]>(`K.byRow(${JSON.stringify(this.#state)}, ${JSON.stringify(letter)}, ${JSON.stringify(row.text)})`);
+          if (found.length !== 1) return { lines: [found.length === 0 ? `nothing here is a ${kind} in a row that says ${quote(row.text)}; outline shows what is` : `several things are a ${kind} in a row that says ${quote(row.text)}: ${found.slice(0, 6).join(", ")}; use a handle`] };
+          const at = await this.#point(found[0]!.split(" ")[0]!, verb);
+          if (typeof at === "string") return { lines: [at] };
+          await this.#mouse(at, verb === "click");
+          if (verb === "hover") wait = 1500;
+          break;
+        }
+        // click "Copy" under "Example 2", click "Toggle Todo" in "buy milk"
+        const near = /^(in|under|near)$/i.test(words[2]?.text ?? "") && words[3]?.quoted ? words[3].text : undefined;
+        const handle = await this.#handle(words[1], verb, near);
+        if (typeof handle !== "string") return { lines: [handle.error] };
+        const at = await this.#point(handle, verb);
+        if (typeof at === "string") return { lines: [at] };
+        await this.#mouse(at, verb === "click");
+        if (verb === "hover") wait = 1500;
+        break;
+      }
+      case "type": {
+        const quoted = words.slice(1).filter((word) => word.quoted);
+        const target = words.length > 2 ? words[1] : undefined;
+        const text = words.length > 2 ? words.slice(2).map((word) => word.text).join(" ") : quoted[0]?.text;
+        if (text === undefined) return { lines: ["type needs a field and the words in quotes: type f1 \"words\""] };
+        let handle: string | null = null;
+        if (target !== undefined) {
+          const found = await this.#handle(target, "type");
+          if (typeof found !== "string") return { lines: [found.error] };
+          handle = found;
+        }
+        const ready = handle === null ? await this.#call<string>("K.focusField(null)") : (await this.#callFor<string>(handle, `K.focusField(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
+        if (ready === "gone") return { lines: [handle === null ? "cannot type: no field here; outline shows what is" : `${handle} is not on this page; outline shows what is`] };
+        if (ready.startsWith("sensitive: ")) return { lines: [`will not type into ${handle ?? "this field"}: it is ${ready.slice(11)}. Ask the user to fill it in the browser window themselves.`] };
+        if (ready !== "ok") return { lines: [`cannot type into ${handle ?? "this"}: ${ready === "not a field" ? "it is not a field" : ready}`] };
+        if (text === "") await this.#key("Delete");
+        else await page.send("Input.insertText", { text });
+        wait = 2500;
+        break;
+      }
+      case "press": {
+        const key = words[1]?.text;
+        if (key === undefined) return { lines: ["press needs a key: press Enter"] };
+        const problem = await this.#key(key);
+        if (problem !== null) return { lines: [`cannot press: ${problem}`] };
+        break;
+      }
+      case "select": {
+        const handle = await this.#handle(words[1], "select");
+        if (typeof handle !== "string") return { lines: [handle.error] };
+        const wanted = words[2]?.text;
+        if (wanted === undefined) return { lines: [`select needs the option in quotes: select ${handle} "Option"`] };
+        const chosen = (await this.#callFor<string>(handle, `K.choose(${JSON.stringify(handle)}, ${JSON.stringify(wanted)})`, (value) => value === "gone")).value;
+        if (chosen === "gone") return { lines: [`${handle} is not on this page; outline shows what is`] };
+        if (chosen === "custom") {
+          // Not a native select: open it, then click the option.
+          const at = await this.#point(handle, "select");
+          if (typeof at === "string") return { lines: [at] };
+          await this.#mouse(at, true);
+          await this.#settle(1500);
+          const options = await this.#call<string[]>(`K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(wanted)}, false)`);
+          const option = options.find((candidate) => /^[om]/.test(candidate)) ?? options.find((candidate) => candidate !== handle);
+          if (option === undefined) return { lines: [`no option ${quote(wanted)} appeared after opening ${handle}`], after: await this.#snapshot() };
+          const spot = await this.#point(option, "select");
+          if (typeof spot === "string") return { lines: [spot] };
+          await this.#mouse(spot, true);
+        } else if (chosen !== "ok") return { lines: [chosen] };
+        break;
+      }
+      case "scroll": {
+        const where = (words[1]?.text ?? "down").toLowerCase();
+        if (!/^(down|up|top|bottom|[a-z]\d+)$/.test(where)) return { lines: ["scroll takes down, up, top, bottom or a handle"] };
+        const position = await this.#call<{ y: number; height: number; view: number } | null>(`K.scroll(${JSON.stringify(where)})`);
+        if (position === null) return { lines: [`${where} is not on this page; outline shows what is`] };
+        prefix = [`scrolled to ${position.y} of ${position.height}px${position.y + position.view >= position.height - 2 ? " (the end)" : ""}`];
+        wait = 2500;
+        break;
+      }
+      case "back":
+      case "forward": {
+        const history = await page.send("Page.getNavigationHistory");
+        const index = Number(history.currentIndex) + (verb === "back" ? -1 : 1);
+        const entries = history.entries as { id: number }[];
+        if (index < 0 || index >= entries.length) return { lines: [`there is no page to go ${verb} to`] };
+        await page.send("Page.navigateToHistoryEntry", { entryId: entries[index]!.id });
+        wait = 10000;
+        break;
+      }
+      case "reload":
+        await page.send("Page.reload");
+        wait = 10000;
+        break;
+      case "open":
+      case "go": {
+        const url = normalizeUrl(words[1]?.text ?? "");
+        if (url === null) return { lines: [`cannot open ${quote(words[1]?.text ?? "")}: only http, https and file addresses`] };
+        const result = await page.send("Page.navigate", { url }, 30000);
+        if (typeof result.errorText === "string" && result.errorText !== "") return { lines: [`cannot open ${url}: ${result.errorText}`] };
+        wait = 12000;
+        break;
+      }
+      case "wait": {
+        if (words[1]?.text === "for" && words[2] !== undefined) {
+          const want = words[2].text;
+          let found = false;
+          const limit = Number.isFinite(Number(words[3]?.text)) && Number(words[3]?.text) > 0 ? Math.min(Number(words[3]?.text), 60) * 1000 : 30000;
+          // Slow sites (a server waking up) can take many seconds: one wait covers them, so the agent need not ask again.
+          for (let waited = 0; waited < limit && !found; waited += 250) {
+            found = await this.#call<boolean>(`K.says(${JSON.stringify(want)})`).catch(() => false);
+            if (!found) await sleep(250);
+          }
+          prefix = [found ? `the page says ${quote(want)}` : `cannot find ${quote(want)}: after ${limit / 1000} seconds nothing on the page says it`];
+          if (!found) {
+            // What the page says instead (an error, "Loading…", other words), so the agent can answer or change course.
+            const now = await this.#call<{ text: string } | { error: string }>(`K.read(null, false, 0, 400)`).catch(() => null);
+            const text = now !== null && "text" in now ? now.text.trim() : "";
+            return { lines: text === "" ? prefix : [...prefix, "the page says now:", text] };
+          }
+          wait = 1500;
+          break;
+        }
+        const seconds = Number(words[1]?.text);
+        if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 30) return { lines: ["wait takes: wait for \"words\", or wait 2 (seconds, up to 30)"] };
+        await sleep(seconds * 1000);
+        wait = 500;
+        break;
+      }
+      case "accept":
+        this.#acceptNext = true;
+        return { lines: ["the next confirm or prompt box will be accepted"], after: before };
+      default:
+        return { lines: [`unknown step ${quote(verb)}; steps: open, click, type, press, select, scroll, hover, back, forward, reload, wait, accept, read, find, look, outline, tabs, tab 2`] };
+    }
+    if (!(await this.#settle(wait))) await this.#learnLive();
+    // A link that opened another tab: go with it.
+    const tabs = await this.#chrome!.tabs();
+    const fresh = tabs.find((tab) => !tabsBefore.has(tab.id));
+    if (fresh !== undefined) {
+      await this.#attach(fresh);
+      await this.#settle(10000);
+      const after = await this.#snapshot();
+      return { lines: [...prefix, `opened a new tab (${tabs.length} tabs; tabs lists them) at ${after.url} ${quote(after.title)}`, ...this.#takeNotes()], after, moved: true };
+    }
+    const after = await this.#snapshot();
+    if (isNewPage(before, after)) {
+      return { lines: [...prefix, `now at ${after.url} ${quote(after.title)}`, ...(after.captcha ? [CAPTCHA] : []), ...this.#takeNotes()], after, moved: true };
+    }
+    const change = describeChange(before, after, this.#live);
+    const said = prefix.length > 0 && change[0] === "nothing changed" ? prefix : [...prefix, ...change];
+    // A dialog that covered the page closed: the page under it is new to the agent, so its first look follows.
+    if (before.modal !== null && after.modal === null) return { lines: [...said, ...this.#takeNotes()], after, moved: true };
+    return { lines: [...said, ...this.#takeNotes()], after };
+  }
+
+  /** `browse_read`: the text of the main part, the page, a handle, or the section under a heading. */
+  async read(target?: string, options: { handles?: boolean; from?: number; max?: number } = {}): Promise<string[]> {
+    await this.#snapshot();
+    // A menu, side column or footer the outline folded: every thing in it, with handles.
+    const part = /^(nav|aside|footer|header|search|form)\b/i.exec(target ?? "");
+    if (part !== null && options.from === undefined) {
+      const only = target!.trim().replace(/^\w+/, (word) => word.toLowerCase()).replace(/'/g, '"');
+      const lines = await this.#outline(only);
+      return lines.length > 1 ? lines.slice(1) : [`no part called ${only} here; outline shows the parts`];
+    }
+    const from = Math.max(0, Math.floor(options.from ?? 0));
+    const max = Math.min(Math.max(200, Math.floor(options.max ?? 2000)), 40000);
+    const result = await this.#call<{ label: string; text: string; total: number } | { error: string }>(`K.read(${JSON.stringify(target === undefined || target === "" ? null : target)}, ${options.handles === true}, ${from}, ${max})`);
+    if ("error" in result) return [result.error];
+    const end = from + result.text.length;
+    const head = result.total <= max && from === 0 ? `${result.label}:` : `${result.label}, characters ${from}-${end} of ${result.total}:`;
+    const lines = [head, result.text === "" ? "(no text)" : result.text];
+    if (end < result.total) lines.push(`... ${result.total - end} more characters: read${target ? ` ${/^[a-z]\d+$|^(page|main)$/.test(target) ? target : quote(target)}` : ""} from ${end}`);
+    return lines;
+  }
+
+  /** `browse_find`: handles whose words match, or where the words are in the text. */
+  async find(words: string): Promise<string[]> {
+    await this.#snapshot();
+    const lines = await this.#call<string[]>(`K.find(${JSON.stringify(this.#state)}, ${JSON.stringify(words)})`);
+    const nothing = (line: string): boolean => line.startsWith("nothing here says");
+    for (const { frame } of await this.#usableFrames()) {
+      try {
+        const inner = await this.#frameCall<string[]>(frame, `K.find(${JSON.stringify(this.#state)}, ${JSON.stringify(words)})`);
+        if (inner.some(nothing)) continue;
+        if (lines.some(nothing)) lines.length = 0;
+        lines.push(...inner.map((line) => `${line} in frame from ${new URL(frame.url).host}`));
+      } catch { /* the frame went away */ }
+    }
+    return lines;
+  }
+
+  /** `browse_look`: a small picture of one thing, or of what is in the window. */
+  async look(handle?: string): Promise<Picture | string> {
+    await this.#snapshot();
+    const chosen = handle === undefined || handle === "" ? null : handle;
+    const box = await this.#call<{ x: number; y: number; width: number; height: number } | null>(`K.box(${JSON.stringify(chosen)})`);
+    if (box === null) return `${handle} is not on this page; outline shows what is`;
+    if (box.width < 1 || box.height < 1) return `cannot look at ${handle}: it is not shown`;
+    // Small on purpose: a picture costs about width × height / 750 tokens.
+    const scale = Math.min(1, 640 / box.width, chosen === null ? 1 : 640 / box.height);
+    const shot = await this.#page!.send("Page.captureScreenshot", { format: "jpeg", quality: 70, captureBeyondViewport: chosen !== null, clip: { ...box, scale } });
+    return { data: String(shot.data), width: Math.round(box.width * scale), height: Math.round(box.height * scale) };
+  }
+
+  /** `browse_tabs`: the list, or switch to, close or open one. */
+  async tabs(action: { switchTo?: number; close?: number; open?: string; adopt?: string } = {}): Promise<string[]> {
+    await this.#ensure();
+    const chrome = this.#chrome!;
+    let tabs = await chrome.tabs();
+    const pick = (number: number): Target | null => tabs[number - 1] ?? null;
+    if (action.open !== undefined) {
+      const url = normalizeUrl(action.open);
+      if (url === null) return [`cannot open ${quote(action.open)}: only http, https and file addresses`];
+      const tab = await chrome.newTab(url);
+      await this.#attach(tab);
+      await this.#settle(12000);
+      return [`opened a new tab`, ...(await this.#outline())];
+    }
+    if (action.adopt !== undefined) {
+      if (!(chrome instanceof AttachedChrome)) return ["tab \"words\" is for your own Chrome (kadam-browse --attach); here, tab 2 picks from tabs"];
+      const tab = await chrome.adopt(action.adopt);
+      if (typeof tab === "string") return [tab];
+      await chrome.activate(tab.id);
+      await this.#attach(tab);
+      return [`now using your tab ${quote(tab.title.slice(0, 50))}`, ...(await this.#outline())];
+    }
+    if (action.switchTo !== undefined) {
+      const tab = pick(action.switchTo);
+      if (tab === null) return [`there is no tab ${action.switchTo}; there are ${tabs.length}`];
+      await chrome.activate(tab.id);
+      await this.#attach(tab);
+      return [`switched to tab ${action.switchTo}`, ...(await this.#outline())];
+    }
+    if (action.close !== undefined) {
+      const tab = pick(action.close);
+      if (tab === null) return [`there is no tab ${action.close}; there are ${tabs.length}`];
+      if (tabs.length === 1) return ["cannot close the last tab"];
+      await chrome.closeTab(tab.id);
+      await sleep(200);
+      tabs = await chrome.tabs();
+      if (tab.id === this.#tab) await this.#attach(tabs[0]!);
+    }
+    const listed = tabs.map((tab, index) => `${index + 1}${tab.id === this.#tab ? "*" : ""} ${quote(tab.title.slice(0, 50))} ${tab.url}`);
+    if (chrome instanceof AttachedChrome) {
+      const others = await chrome.othersCount();
+      if (others > 0) listed.push(`(${others} tabs of yours are left alone; tab "words" uses one you name)`);
+    }
+    return listed;
+  }
+
+  close(): void {
+    this.#page?.close();
+    this.#page = null;
+    this.#chrome?.close();
+    this.#chrome = null;
+  }
+}

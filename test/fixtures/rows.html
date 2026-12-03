@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Rows</title></head>
+<body>
+<main>
+<nav aria-label="Page tools"><a href="/tools">Print this page</a></nav>
+<h1>Rows</h1>
+<div style="float:right;width:200px">Facts box: this box sits beside the text and holds a long list of facts that an agent seldom needs first, so it is read after the main text of the page instead of before it, which keeps the first part of a read for the words that matter most.</div>
+<table>
+  <tr><td>1.</td><td></td><td><a class="story" href="/s1">A very long story title that goes on well past forty characters and then keeps going on</a></td></tr>
+  <tr><td>2.</td><td></td><td><a class="story" href="/s2">GPU Canvas</a></td></tr>
+  <tr><td>3.</td><td></td><td><a class="story" href="/s3">Third story about something people talk about today</a></td></tr>
+  <tr><td>4.</td><td></td><td><a class="story" href="/s4">Fourth story that nobody will read to the very end of it</a></td></tr>
+  <tr><td>5.</td><td></td><td><a class="story" href="/s5">Fifth story, a short-ish one</a></td></tr>
+  <tr><td>6.</td><td></td><td><a class="story" href="/s6">Sixth story, the last one on the page</a></td></tr>
+</table>
+<div>7.</div><div>Seventh story, in a list of divs</div>
+<table><tr><th>Price (excl. tax)</th><td>£53.74</td></tr></table>
+<div><div style="float:left;width:45%"><h1>Layout column title</h1>A layout column, floated as Bootstrap does, with enough words in it to pass the two hundred character rule for side boxes: it must still be read in its place, since nothing flows beside it here at all, only another floated column.</div><div style="float:left;width:45%">The other column.</div></div>
+<input aria-label="New todo" id="new">
+<ul id="todos"></ul>
+</main>
+<script>
+document.getElementById("new").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.target.value === "") return;
+  const li = document.createElement("li");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.setAttribute("aria-label", "Toggle");
+  li.append(box, " " + event.target.value);
+  document.getElementById("todos").append(li);
+  event.target.value = "";
+});
+</script>
+</body>
+</html>

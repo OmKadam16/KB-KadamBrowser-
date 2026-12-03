@@ -1,0 +1,102 @@
+## What the numbers say
+
+- **Against a tree after every action, browse costs about 40× less.** Trees of
+  real pages run to 10,000–65,000 tokens an action (Wikipedia, GitHub, Python
+  docs); browse's first look at the same pages is 100–300 tokens, and each
+  action after it says only what changed.
+- **Against a screenshot after every action, browse costs about 10× less.**
+  The win is largest on forms and apps (TodoMVC, httpbin, the-internet: 14–33×)
+  and smallest where a picture is the point (OpenStreetMap, 4.6×) or where a
+  big page needs reading (Wikipedia, MDN, 5–6×).
+- **The screenshot column is the least that way can cost.** It counts one
+  picture an action and gives the screenshot agent the same text browse read
+  for free. A picture alone does not give an agent the words it reads or a sure
+  way to name what to click, so agents that use screenshots also read the page
+  as text or as a tree.
+- **Fewer turns.** Browse did these 14 tasks in 21 calls; the other two ways
+  need at least one call an action (38). Every turn sends the conversation
+  again, so with a real agent the saving is larger than the table shows (see
+  `CLAUDE-AB.md`).
+
+## Against the way Claude uses Chrome today
+
+`CLAUDE-AB.md` has an arm that works like Claude in Chrome: screenshots,
+clicks by position, a page tree only when asked (Playwright's MCP with
+`--caps vision --snapshot-mode none`). Real Claude, seven tasks, two runs
+each: that arm used 686,345 tokens and $0.40; Kadam browse 129,980 tokens and
+$0.22, every task in two turns. **5.3× fewer tokens, 1.8× fewer dollars**, 14 of 14 right on both.
+Its fixed cost alone (Say OK) is 11,894 tokens and $0.048, against browse's
+4,303 and $0.012, because it has many more tool definitions.
+
+## What changed since the first version
+
+- One tool, `browse`, takes steps; a task is often one call (`open; type;
+  press Enter; find "words"`), and its one definition is about 385 tokens.
+- The first look is short: the search box and fields, the main heading and its
+  first sentence, the page's main list (stories, results, products), the names
+  of its sections, and its menus as names and counts. `outline` lists
+  everything.
+- `find` answers with the sentence that says the words and the heading it is
+  under, matching whole words; things with the same name come on one line with
+  where each one is (`"Copy": b6 under "Example 1", b7 under "Example 2"`).
+- Frames from the same site are listed in place; frames from another site
+  (BBC's cookie dialog, embedded forms) are entered, and their things get
+  handles.
+- Text the page changes by itself (a clock, a counter) is learned and left out
+  of what a step says changed.
+- A `div` that listens for clicks is a thing to click (`x1 "Save draft"`),
+  and a see-through checkbox under a styled one can be clicked.
+- Links in table cells and list items are listed (Hacker News stories), and
+  several links to the same address are one choice (a book's picture and
+  title).
+- Controls with no label are named by the words beside them
+  (`s1 "Dropdown List"`, `c1 "checkbox 1"`).
+- `click at x y` clicks a place in the last picture of the window, for maps
+  and canvases; `click "Toggle Todo" in "buy milk"` picks one of several things
+  with the same name by its row. A lone checkbox or button in a list row says
+  its row when it appears (`c2 "Toggle Todo" in "buy milk"`), so the agent can
+  click it without asking for the outline first.
+- `read` drops empty table cells, skips the main part's own menus, reads
+  floated side boxes (a Wikipedia infobox) last, and gives 2,000 characters at
+  a time. The main list shows whole titles. With real Claude that took 7% off
+  the tokens and 6% off the cost (Hacker News 18%); most of a task's dollars
+  are the new text in tool answers, not extra turns.
+- Round two: `type "words"` with no field, `click the checkbox for "row"`,
+  rows in the outline, refusing handles guessed in the same call, table
+  labels with their values in `find`, plurals, short titles kept in the main
+  list. Real Claude: 134,175 tokens, $0.215, 2.1 turns (from 155,830, $0.226,
+  2.4); TodoMVC 4 turns to 2, Hacker News level with WebFetch. A shorter tool
+  description did not change the fixed cost.
+- Round three: a shorter description (fixed cost 4,453 to 4,303 tokens), the
+  first story's whole title in the first look, the description's example
+  clicks by words, and `find` falls back to the things that say most of the
+  words. Hacker News 2.5 turns to 2, TodoMVC 2.5 to 2, GitHub 4.5 to 3 (after
+  a regression). The total did not fall (142,959 to 160,817 tokens): two runs
+  out of 15 took extra turns on a slow site, and traces of those tasks took
+  one call in 3 of 3 runs. Run-to-run noise (about ±15%) is now larger than
+  what a change saves.
+- Round four: GitHub's open count ("Open 639") was hidden past the first
+  look's cut, so Claude opened the page and then asked `find`; short things
+  with a number in their name are now kept in the first look, and GitHub is
+  answered from it. `wait for "words"` waits 30 seconds (it was 10), takes
+  `wait for "words" 60`, and when the words never come says what the page
+  says instead, so a slow site no longer costs a call each 10 seconds. Real
+  Claude: 129,980 tokens and $0.218, 2.0 turns on every task (from 160,817,
+  $0.231); 14 of 14 right.
+
+## Where it is still weak
+
+- **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to
+  `look` (a picture of about 300 tokens) and then `click at x y`. Browse saves
+  little there.
+- **Big pages that must be read.** Reading costs the same text whichever way
+  the agent works; `find "words"` keeps it to the sentences that matter.
+- **Same name, no row.** Two links that say "Issues" and go to different
+  places still stop the step and say where each one is; the agent picks with
+  a handle or `click "Issues" in "words"`, which can cost one more call.
+- **Frames inside frames from other sites** are not entered.
+- **Sites that block automated browsers** show their block page in headless
+  runs (DuckDuckGo's HTML page did here); the visible window, where the user
+  can sign in or pass a check, does better.
+- **The token counts are estimates** (the rule in `bench/run.mjs`), and sites
+  change between runs; run `npm run bench` again for today's numbers.

@@ -1,0 +1,179 @@
+# Kadam browse
+
+Use any website from a coding agent for a few tokens a step.
+
+Kadam browse is an MCP server. It drives a Chrome window and talks to the
+agent in short text: an outline of the page with a handle for each thing you
+can use (`b3 "Sign in"`, `f1 "Email"`), and after each step only what
+changed. No screenshot or full accessibility tree after every step.
+
+With real Claude on seven tasks, two runs each, against Claude working the
+way Claude in Chrome does (screenshots and clicks by position): **5.3× fewer
+tokens and 1.8× fewer dollars**, 14 of 14 answers right on both. Against
+Claude with Playwright's MCP: 4.9× fewer tokens, 2.1× fewer dollars. Against
+Claude with WebFetch alone: 2.4× fewer tokens, about the same dollars, and 14
+right answers against 12. On 14 scripted tasks (38 actions), browse used
+5,591 tokens, a screenshot after every action 54,827 (9.8× more) and an
+accessibility tree after every action 218,295 (39× more). Details in
+[bench/BROWSE-RESULTS.md](bench/BROWSE-RESULTS.md),
+[bench/CLAUDE-AB.md](bench/CLAUDE-AB.md) and [bench/notes.md](bench/notes.md).
+
+It needs Node 22.18 or later and Chrome, Chromium, Edge or Brave. It has no
+npm dependencies.
+
+## Build
+
+```bash
+git clone https://github.com/OmKadam16/KB-KadamBrowser-.git kadam-browse
+cd kadam-browse
+npm install
+npm run build
+```
+
+## Set it up in Claude Code
+
+```bash
+claude mcp add kadam-browse -- node /full/path/to/kadam-browse/dist/cli.js
+```
+
+Then ask Claude to use a site, for example "open the Python docs and find
+what json.dumps does with sort_keys".
+
+### Make Claude choose it
+
+The server already tells Claude to use `browse` before other browser tools.
+To make that stronger when several browser tools are installed, add one of
+these yourself:
+
+- the skill: copy `claude/skills/kadam-browse` into `~/.claude/skills/` (or a
+  project's `.claude/skills/`);
+- or the few lines in `claude/CLAUDE-snippet.md` to your `CLAUDE.md`.
+
+## Set it up in Codex
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.kadam-browse]
+command = "node"
+args = ["/full/path/to/kadam-browse/dist/cli.js"]
+```
+
+## Other options
+
+- `--headless`: no window (for tests and CI). `KADAM_BROWSE_HEADLESS=1` does
+  the same.
+- `--profile <folder>`: use another profile folder.
+- `KADAM_CHROME=<path>`: the browser to use, when it is not in a usual place.
+
+Try it once from a shell, without an agent:
+
+```bash
+node dist/cli.js try https://en.wikipedia.org 'type "Search Wikipedia" "Ada Lovelace"; press Enter'
+```
+
+## The tool
+
+Kadam browse has one tool, `browse`, that takes steps, one per line or
+split with `;`. Each step answers with only what changed. A step that fails
+stops the rest. An agent can do a whole task in one call:
+
+```text
+open en.wikipedia.org; type "Search Wikipedia" "Grace Hopper"; press Enter; find "retired"
+```
+
+| Steps | What they do |
+|---|---|
+| `open URL` | Opens the page and answers with a short first look: the search box and fields, the main heading and its first sentence, the first things to use, the page's main list (stories, results, products), the names of its sections, and its menus as names and counts. Short things with a number in their name (`"Open 639"`) are kept in the first look. |
+| `click b3`, `type f1 "words"`, `press Enter`, `select s1 "Option"`, `hover l2`, `scroll down` | Use the page. Targets are handles or words in quotes: `click "Sign in"`. |
+| `back`, `forward`, `reload`, `wait 2`, `wait for "words"`, `accept` | Move around and wait. `wait for "words"` waits up to 30 seconds (`wait for "words" 60` for longer) and, if the words never come, says what the page says instead. `accept` says yes to the next "Are you sure?" box. |
+| `read`, `read "Heading"`, `read l3`, `read page`, `read nav "Site"` | The text of the main part, one section, one thing, the whole page, or every thing in a menu with handles. The main part skips its menus and puts boxes floated beside the text (a Wikipedia infobox) last. Long text comes in parts of 2,000 characters: `read "Heading" from 2000`. |
+| `find "words"` | The handles whose names say the words, and the sentences on the page that say them, each with the heading it is under. A label in a table comes with its value (`Price (excl. tax) | £53.74`). A word matches its plural or singular. Things with the same name are listed on one line with where each one is. |
+| `outline` | Everything on the page with handles, with menus and repeats folded. |
+| `look`, `look b3` | A small picture of the window or of one thing, when words are not enough. |
+| `click at 320 200` | A place in the last picture of the window, for maps, canvases and games. |
+| `tabs`, `tab 2`, `new tab URL`, `close tab 2`, `tab "words"` | Tabs. `tab "words"` takes one of your own tabs, with `--attach`. |
+
+Handles are a letter for the kind and a number: `l` link, `b` button, `f`
+field, `s` select, `c` checkbox or radio, `t` tab, `m` menu item, `o` option,
+`r` slider, `d` dialog, `x` other clickable thing. A thing keeps its handle
+while it is on the page, and on the next page of the same site a thing with
+the same role and name gets the same handle again.
+
+Frames are used like the page: a frame from the same site is listed in place,
+and a frame from another site (a cookie banner, an embedded form) is entered
+and its things get handles too (`frame "SP Consent Message" from
+cdn.privacy-mgmt.com: b10 "Accept and Continue"`).
+
+Text a page changes by itself (a clock, a counter, a live price) is learned
+when the page keeps changing after it has loaded, and is then left out of what
+a step says changed.
+
+## The browser window and your sign-ins
+
+Kadam browse opens its own Chrome window with its own profile, by default in
+`~/Kadam/browse-profile`. It never touches your everyday Chrome or its
+profile. Sign in to sites in that window yourself; you stay signed in there
+next time. To forget everything, close the window and delete the folder.
+
+If the window is already open (another agent session is using it), browse
+uses the same window.
+
+## Use your own Chrome instead (`--attach`)
+
+To use the Chrome you already have open, with your sign-ins, start browse with
+`--attach`:
+
+```bash
+claude mcp add kadam-browse -- node /full/path/to/kadam-browse/dist/cli.js --attach
+```
+
+Once, in your Chrome (version 144 or later): open
+`chrome://inspect/#remote-debugging` and turn on remote debugging. Each time
+browse connects, Chrome asks you; click **Allow**. While browse is connected,
+Chrome shows a banner.
+
+In your Chrome, browse opens a tab of its own and works there (and in the tabs
+it opens). It uses one of your other tabs only when you name it:
+`tab "words"` takes the tab whose title or address says them. It refuses
+downloads in its own tabs only. When it stops, your Chrome and its tabs stay
+open. Its rules are the same as below.
+
+If Chrome cannot be reached (the switch is off, or Chrome is not running),
+browse says so and which switch to turn on; it does not open another browser
+instead. For another browser or profile, give its profile folder:
+`--attach "/path/to/profile folder"`.
+
+To turn it off again, turn off the switch at `chrome://inspect/#remote-debugging`.
+
+## What it will not do
+
+- It never types into password fields or payment fields (card number,
+  security code, expiry, IBAN, account numbers). It says so, and the agent
+  asks you to fill them in the window.
+- It does not solve CAPTCHAs or other human checks. It says one is there.
+- It refuses downloads and says so; you can download in the window.
+- It cancels "Are you sure?" boxes unless the step before is `accept`.
+- It opens only `http`, `https` and `file` addresses.
+
+## Where it is weak
+
+- Canvas apps (maps, design tools, games): their content has no names, so
+  the agent has to `look` and then `click at x y`. That costs a picture.
+- Frames from another site inside a frame from another site are not entered.
+- A page that blocks headless or automated browsers shows its block page
+  (the agent sees that, and the user can use the visible window instead).
+- Controls made of plain `div`s are found when they listen for clicks, can be
+  focused or show a pointer cursor; a page that handles every click in one
+  place (and is not React) can still hide some.
+
+## Tests and the benchmark
+
+```bash
+npm test          # pure tests, plus a headless Chrome on local pages
+npm run bench     # real public sites; writes bench/BROWSE-RESULTS.md
+```
+
+The Chrome tests are skipped when no Chrome is installed. The benchmark needs
+the network and uses Playwright (a dev dependency) only to measure the
+accessibility tree it compares against.

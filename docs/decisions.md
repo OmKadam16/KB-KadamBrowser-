@@ -1,0 +1,286 @@
+# Kadam browse decisions
+
+These records began in the Kadam language repository (github.com/OmKadam16/Kadam, `docs/decisions.md`) and moved here with the code.
+
+### D-57 — Kadam browse: any website, for a few tokens a step
+
+**Status:** accepted 2026-12-01 (the user asked for it: any website, very low
+token cost, a strong point to enter the market).
+
+**Problem.** `kadam drive` (D-53) makes checking a Kadam site cheap: about
+150 tokens a step, against 2,300 to 4,000 for an accessibility tree and about
+1,400 for a screenshot. But agents spend most of their browser tokens on
+sites that are not Kadam sites: docs, dashboards, admin pages, the user's own
+apps built with anything. Tools like the Claude in Chrome extension or
+Playwright's MCP send a whole accessibility tree or a screenshot after every
+step. The same idea as drive (short handles, and only what changed) works on
+any page, because every page has roles, names and a DOM.
+
+**Decision.** `kadam-browse`, an MCP server over stdio with one tool,
+`browse`, that takes steps (one per line or split with `;`). It is its own
+package in `browse/`, with no dependencies and no code from the Kadam
+compiler, so it can ship on its own; the `kadam` command does not include it.
+The tool's definition is about 385 tokens. A task is often one call:
+`open en.wikipedia.org; type "Search Wikipedia" "Grace Hopper"; press Enter;
+find "retired"`. A step that fails stops the rest.
+
+- `open URL` answers with a short first look: the search box and fields, the
+  main heading and its first sentence, the first things to use, the page's
+  main list (stories, results, products), the names of its sections, and its
+  menus as names and counts. `outline` lists everything with handles.
+- `click`, `type`, `press`, `select`, `hover`, `scroll`, `back`, `forward`,
+  `reload`, `wait for "words"`, `accept`: each answers with only what changed
+  (a new page, dialogs, things that appeared or went, values, focus, new
+  text).
+- `read`, `read "Heading"`, `read l3`, `read page`, `read nav "Site"` give
+  text; `find "words"` gives matching handles and the sentence that says the
+  words, with the heading it is under; `look` gives a small picture;
+  `click at x y` clicks a place in that picture (maps, canvases); `tabs`.
+- Several things with one name are told apart by their row or heading:
+  `click "Toggle Todo" in "buy milk"`, `click "Copy" under "Example 2"`.
+
+Handles are a letter for the kind and a number. Within one page a thing keeps
+its handle while it lives; across pages a thing with the same role and name
+gets the same handle again, so a site's header keeps `l1`, `l2` on every page.
+Nothing depends on ids or classes.
+
+Beyond roles and names: frames from the same site are listed in place, and
+frames from another site (BBC's cookie dialog, embedded forms) are entered
+over the DevTools protocol and their things get handles; a `div` that listens
+for clicks is a thing to click (`x1 "Save draft"`); a see-through checkbox
+under a styled one can be clicked; controls with no label are named by the
+words beside them; text a page changes by itself (a clock, a counter) is
+learned and left out of what a step says changed.
+
+**The browser: option 1.** A real, visible Chrome window with its own
+persistent Kadam profile, `~/Kadam/browse-profile` by default (a folder the
+user can see and delete; the path is said when the window opens). The user
+signs in to sites there once and stays signed in. The user's everyday Chrome
+and its profile are never touched. If the window is already open (another
+agent session), browse attaches to it. `--headless` runs it hidden, for tests
+and the benchmark.
+
+**Later: option 2.** Driving the user's everyday Chrome through a locally
+loaded extension, so the agent can use tabs the user already has open. Not
+built now: it needs an extension and a native-messaging bridge, and acting in
+the user's own signed-in browser needs more care.
+
+**Safety, in the tool.** It never types into password fields or payment
+fields (card number, security code, expiry, IBAN): the user signs in and pays
+in the window. It does not try to get past CAPTCHAs; it says one is there and
+asks the user. Downloads are refused and reported. Native confirm and prompt
+boxes are cancelled and reported unless the step before says `accept`. Drive
+stays as it is: it still never leaves a Kadam site.
+
+**Weak spots, said plainly.** Canvas apps (maps, design tools, games) have no
+names, so the agent has to `look` (about 300 tokens) and `click at x y`.
+Frames from another site inside a frame from another site are not entered.
+Sites that block automated browsers show their block page in headless runs.
+Two things with one name and no row or heading to tell them apart can cost
+one more call. A page that handles every click in one place (and is not
+React) can still hide some controls.
+
+**Measured.** `browse/bench/browse.mjs` runs 14 tasks on public sites
+(Wikipedia, MDN, Python docs, Hacker News, GitHub, Books to Scrape, TodoMVC,
+httpbin, four the-internet pages, BBC News, OpenStreetMap) with browse, with
+an accessibility tree after every action (Playwright's `ariaSnapshot`) and
+with a screenshot after every action; results in
+`browse/bench/BROWSE-RESULTS.md`. Run of 2026-12-02 (38 actions): browse
+5,526 tokens in 21 calls, all 14 tasks done; a tree after every action
+219,305 (40× more, 97% less with browse); a screenshot after every action
+54,827 (9.9× more, 90% less). The screenshot column is the least that way
+can cost: one picture an action, plus the same text browse read.
+
+The first version (six tools, 2026-12-01) was only 1.9× under screenshots,
+because a big page's first outline cost about as much as a picture. The short
+first look, `find` with sentences, one tool with many steps a call, and the
+fixes above (frames, div controls, live text) made the difference.
+
+With real Claude (`browse/bench/claude-ab.mjs`, Sonnet, seven tasks, two runs
+each): Kadam browse 134,175 tokens, $0.21, 14 of 14 right, 2.1 turns a task;
+Claude with Playwright's MCP 641,773 tokens, $0.46, 14 of 14; Claude alone
+with WebFetch 307,872 tokens, $0.23, 12 of 14. So browse used 79% fewer
+tokens than Playwright (54% less cost) and 56% fewer than WebFetch (8% less
+cost, since WebFetch has a cheap model read the page; it cannot
+click, type or sign in). Results: `browse/bench/CLAUDE-AB.md`.
+
+Tracing real Claude showed where the dollars go: with prompt caching, most of
+a task's cost is the new text in tool answers, not extra turns. So: a lone
+checkbox or button in a list row says its row (`c2 "Toggle Todo" in "buy
+milk"`), and so does each of a few things with one name; the main list shows
+whole titles; `read` drops empty table cells, skips the main part's own menus,
+puts floated side boxes (a Wikipedia infobox) last, and gives 2,000 characters
+at a time instead of 4,000. Against the run before (167,884 tokens, $0.24,
+2.5 turns): 7% fewer tokens and 6% less cost; Hacker News 18% less, Books to
+Scrape 3 turns to 2. TodoMVC stays at 4 turns: open, act, click, answer.
+
+A second round, from traces of each call: almost every task is now one call
+and an answer. `type "words"` goes into the focused or only text field, so
+a task can start before the agent has seen any handle; `click the checkbox
+for "buy milk"` picks a kind of thing by its row; the outline says the row of
+things that share a name. A handle first given out in the same call is
+refused when several things of its kind are there (Claude had guessed `click
+c1` and ticked "Mark all as complete"), and the answer lists them. `find`
+gives a table label with its value and matches plurals ("items left" finds
+"1 item left"). The main list keeps short titles in their place (a 10-letter
+Hacker News title had been dropped, so the first look showed the second story
+first), and the description says the first look often answers, so Claude no
+longer adds `read` after `open`. Floated side boxes are read last only when
+text runs beside them (Bootstrap's floated columns had pushed a book's title
+to the end). Against round one (155,830 tokens, $0.226, 2.4 turns): 134,175
+tokens, $0.215, 2.1 turns, 14 of 14 right; TodoMVC 4 turns to 2 ($0.0195 to
+$0.0161), Hacker News $0.0180 to $0.0149 (level with WebFetch's $0.0149),
+Python docs 2.5 turns to 2. GitHub went from 2 to 2.5 turns: in one run
+Claude checked the tab's count (640) against the page's (638). Shortening the
+tool description did not move the fixed cost of a run (about 4,330 tokens).
+
+Round three: the comparison that matters is Claude working the way Claude in
+Chrome does. `claude-ab.mjs` has a fourth arm for it, Playwright's MCP in
+screenshot mode (`--caps vision --snapshot-mode none`: pictures, clicks by
+position, a page tree only when asked), so the user's own Chrome is not
+driven. Results (Sonnet, seven tasks, two runs each): screenshots 686,345
+tokens, $0.40, 4.4 turns, 14 of 14; Kadam browse 142,959 tokens, $0.22, 2.1
+turns, 14 of 14. So browse uses 4.8× fewer tokens and 1.8× fewer dollars
+(prompt caching makes repeated tokens cheap, so dollars fall less than
+tokens). Playwright's tree arm: 4.5× and 2.1×; WebFetch alone: 2.2× and 1.1×.
+The server now tells Claude to use browse before other browser tools and a
+fetch tool, and `browse/claude/` has a skill and a CLAUDE.md snippet the user
+can install. With both browse and Playwright's MCP installed, Claude picked
+browse in 8 of 8 runs (three tasks, with and without the snippet, and with
+Playwright listed first); there was no run with the old wording to compare.
+The longer instructions cost about 120 tokens a request (browse rose from
+134,175 to 142,959 tokens; one Hacker News and one TodoMVC run took a third
+turn).
+
+Round four: of the 8,784-token rise in round three, about 3,700 came from the
+longer wording and the rest from two extra turns. Browse adds about 830 tokens
+to a bare request; its own description and instructions are about 330 of
+them, now 1,078 and 240 characters, and Claude Code wraps the rest. Traces
+found two causes, both fixed for every site: the first look cut the first
+story's title short (Hacker News read it again), and the example in the
+description used a handle not yet shown (TodoMVC guessed `c1`, was refused,
+and called again); the example now clicks by words. GitHub then took 4.5
+turns, because `find "open issues"` matched nothing whole; `find` now falls
+back to the things that say most of the words (`"Open 639"`). With both
+browse and Playwright's MCP installed, Claude still picked browse in 8 of 8
+runs. Results: Hacker News 2.5 turns to 2, TodoMVC 2.5 to 2, a bare request
+4,453 to 4,303 tokens, but the web tasks rose from 142,959 to 160,817 tokens and
+from $0.220 to $0.231, because one Late text run and one Python docs run took
+extra turns on a slow site. Traces of those two tasks took one call in 3 of 3
+runs. Against Claude in Chrome's way: 4.3× fewer tokens and 1.7× fewer
+dollars, 14 of 14 right.
+
+Round five: GitHub's two runs both took three turns, so that was a change,
+not noise. The count Claude needs ("Open 639") was past the cut of the first
+look's `top:` line, as it was in round three; round three's Claude had asked
+`open; find` in one call, round four's opened first and asked `find` next
+(most likely the new wording). Short things with a number in their name are
+now kept past the cut (up to three), so the first look answers it. The slow
+Late text run had waited 10 seconds at a time on a server waking up; `wait
+for "words"` now waits 30 seconds, takes `wait for "words" 60`, and when the
+words never come says what the page says instead. Results: every task in two
+turns (open and act in one call, then the answer), web tasks 160,817 to
+129,980 tokens (−19%) and $0.231 to $0.218 (−6%); against round three,
+−9% and −1%. Against Claude in Chrome's way: 5.3× fewer tokens, 1.8× fewer
+dollars; Playwright's tree 4.9× and 2.1×; WebFetch alone 2.4× and 1.1×; 14 of
+14 right. Two turns is the least a task with one browse call can take, and a
+bare request already costs 4,297 tokens, so the next round would save little.
+
+
+### D-59 — Kadam browse in the user's own Chrome
+
+**Status:** approved by the user 2026-12-02 (option 1, `kadam-browse --attach`,
+opt-in; the own profile stays the default).
+
+**Problem.** Kadam browse opens its own Chrome with its own profile
+(`~/Kadam/browse-profile`, D-57), so the user must sign in to sites again
+there. Claude in Chrome works in the user's real, signed-in Chrome. To be the
+one browser tool Claude goes through, browse should be able to do that too,
+at its own low token cost.
+
+**What Chrome allows today.** From Chrome 136, `--remote-debugging-port` is
+ignored on the default profile; it needs a separate `--user-data-dir`
+(Chrome blog, "Changes to remote debugging switches to improve security").
+So browse cannot simply attach to the user's everyday profile with a flag.
+From Chrome 144 there is a sanctioned way: the user turns on remote debugging
+at `chrome://inspect/#remote-debugging`; each connection then asks the user in
+a Chrome dialog, and a banner shows while it is controlled (Chrome DevTools
+"auto-connect" docs; Chrome DevTools MCP uses it with `--autoConnect`). The
+user's Chrome here is 158. How a client finds the browser is not documented
+there; it needs checking in Chrome DevTools MCP's source before building.
+
+**Options.**
+
+1. **Chrome's own toggle (recommended).** Browse gets `--attach`: it finds the
+   running Chrome that allowed remote debugging and connects over the same
+   DevTools protocol it already speaks. Setup: one toggle in Chrome, one click
+   on Allow per session. Safety: Chrome asks the user every time and shows a
+   banner; browse keeps its own rules (no passwords, no payments, no CAPTCHAs,
+   downloads refused). Reliability: high, since it is Chrome's supported path
+   and the code is the same as today's. Limits: Chrome 144+; the agent sees
+   the whole profile (all tabs and cookies), so browse should open its own tab
+   and only touch tabs the user names.
+2. **A small extension plus native messaging.** The extension uses
+   `chrome.debugger` and talks to browse through a native host. Setup: load an
+   extension, install a host manifest. Safety: as good, with a per-tab grant.
+   Reliability: more moving parts (the extension's service worker sleeps;
+   `chrome.debugger` has its own limits on frames from other sites). More work
+   for the same result as option 1 on current Chrome.
+3. **Keep its own profile (today).** No setup, fully separate from the user's
+   data, but no existing sign-ins. Stays the default; options 1 and 2 are
+   opt-in.
+
+**Proposal.** Build option 1 as `kadam-browse --attach` (opt-in), keep the
+own profile as the default, and keep option 2 for later only if the toggle
+turns out to be unreliable. Before building: check how auto-connect finds the
+browser, and test that the dialog and banner appear.
+
+**How auto-connect finds Chrome** (read in Chrome DevTools MCP 1.14.0, already
+in the npm cache here: `BrowserManager.js` and the Puppeteer it bundles). With
+`--autoConnect`, it works out the profile folder of the chosen channel (on a
+Mac, `~/Library/Application Support/Google/Chrome` for stable) or takes
+`--user-data-dir`, and reads the file `DevToolsActivePort` there: the first
+line is a port, the second a path (`/devtools/browser/<id>`). It connects to
+`ws://localhost:<port><path>` directly. It does not use the HTTP `/json` pages,
+which a Chrome with the switch on does not serve. When the file is missing it
+says "Check if Chrome is running and remote debugging is enabled by going to
+chrome://inspect/#remote-debugging". Chrome writes that file when the switch is
+on, and asks the user to Allow each connection.
+
+**Built (2026-12-02).** `kadam-browse --attach` does the same: it reads
+`DevToolsActivePort` in the everyday Chrome's profile folder (`--attach
+<folder>` for another browser or profile), and connects to that one browser
+socket. Then it:
+- drives its tabs as flat sessions on that socket (`Target.attachToTarget`),
+  because there is no socket per tab;
+- opens its own tab at the start, and lists and uses only its own tabs and the
+  tabs those open;
+- uses one of the user's tabs only when named: `tab "words"` matches the title
+  or address;
+- refuses downloads in its own tabs only (`Page.setDownloadBehavior`), not in
+  the whole browser, so the user's own downloads are untouched;
+- leaves Chrome and every tab open when it stops.
+
+The rules stay the same: no passwords, no payment details, no CAPTCHAs.
+
+If Chrome is not reachable, it says which switch to turn on, and that nothing
+else was used instead; there is no silent fallback to its own window. It
+waits up to 60 seconds for the user to click Allow.
+
+It was tested against a separate Chrome started with its own
+`--user-data-dir` and `--remote-debugging-port=0`, which writes the same file
+(`test/attach.test.mjs`), not against the user's Chrome. Not tested here: the
+Allow dialog and the banner, which appear only in a Chrome whose user turned
+the switch on.
+
+**Left (paused 2026-12-02, carried on in a cloud session).** `npm run check`
+in `browse/` passes (36 tests, 4 of them for `--attach`); the default path is
+unchanged. Still to do:
+- run `npm run bench` (stopped before it finished; the default path did not
+  change);
+- the user tries it once on their own Chrome: turn on the switch, connect,
+  click Allow, and check the dialog and the banner;
+- check that a link opening a new tab from browse's tab is followed in attach
+  mode (the code is written but not tested);
+- decide whether the MCP instructions should mention `tab "words"` when
+  `--attach` is on (the first answer says it today).

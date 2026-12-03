@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fixture frames</title></head>
+<body>
+<h1>Frames</h1>
+<iframe title="Editor" src="inner.html" width="500" height="200"></iframe>
+<iframe id="other" title="Map" width="400" height="200"></iframe>
+<div id="save" style="padding:4px;border:1px solid">Save draft</div>
+<p id="state">Not saved</p>
+<p>Ticks: <span id="ticks">0</span></p>
+<canvas id="pad" width="300" height="150" style="border:1px solid"></canvas>
+<p id="where">No click yet</p>
+<script>
+  document.getElementById("other").src = "http://localhost:" + location.port + "/inner.html";
+  document.getElementById("save").addEventListener("click", () => { document.getElementById("state").textContent = "Saved"; });
+  let ticks = 0;
+  if (location.search === "?live") setInterval(() => { document.getElementById("ticks").textContent = String(++ticks); }, 300);
+  document.getElementById("pad").addEventListener("click", (event) => {
+    document.getElementById("where").textContent = "Clicked the pad at " + Math.round(event.offsetX / 10) * 10 + "," + Math.round(event.offsetY / 10) * 10;
+  });
+</script>
+</body>
+</html>

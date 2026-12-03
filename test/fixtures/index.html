@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture shop</title></head>
+<body>
+<header><nav aria-label="Site"><a href="/">Home</a> <a href="/docs.html">Docs</a> <a href="/form.html">Sign up</a></nav></header>
+<main>
+<h1>Fixture shop</h1>
+<p>A small shop for tests.</p>
+<form role="search" onsubmit="event.preventDefault(); document.getElementById('result').textContent = 'Found 3 results for ' + this.q.value;">
+  <input name="q" aria-label="Search the shop"> <button>Search</button>
+</form>
+<p id="result" role="status"></p>
+<h2>Products</h2>
+<ul>
+  <li><a href="/docs.html#p1">Product 1</a></li>
+  <li><a href="/docs.html#p2">Product 2</a></li>
+  <li><a href="/docs.html#p3">Product 3</a></li>
+  <li><a href="/docs.html#p4">Product 4</a></li>
+  <li><a href="/docs.html#p5">Product 5</a></li>
+  <li><a href="/docs.html#p6">Product 6</a></li>
+  <li><a href="/docs.html#p7">Product 7</a></li>
+  <li><a href="/docs.html#p8">Product 8</a></li>
+  <li><a href="/docs.html#p9">Product 9</a></li>
+  <li><a href="/docs.html#p10">Product 10</a></li>
+  <li><a href="/docs.html#p11">Product 11</a></li>
+  <li><a href="/docs.html#p12">Product 12</a></li>
+  <li><a href="/docs.html#p13">Product 13</a></li>
+  <li><a href="/docs.html#p14">Product 14</a></li>
+  <li><a href="/docs.html#p15">Product 15</a></li>
+  <li><a href="/docs.html#p16">Product 16</a></li>
+  <li><a href="/docs.html#p17">Product 17</a></li>
+  <li><a href="/docs.html#p18">Product 18</a></li>
+  <li><a href="/docs.html#p19">Product 19</a></li>
+  <li><a href="/docs.html#p20">Product 20</a></li>
+</ul>
+<h2>Actions</h2>
+<button id="count" onclick="this.textContent = 'Clicked ' + (++this.dataset.n) + ' times'" data-n="0">Click me</button>
+<button onclick="document.getElementById('box').showModal()">Open settings</button>
+<button onclick="document.getElementById('said').textContent = confirm('Delete everything?') ? 'Deleted' : 'Kept'">Delete all</button>
+<p id="said"></p>
+<button aria-label="" class="close-btn"><span class="icon icon-close"></span></button>
+<dialog id="box" aria-label="Settings">
+  <label><input type="checkbox" id="dark"> Dark mode</label>
+  <button onclick="document.getElementById('box').close()">Done</button>
+</dialog>
+</main>
+<footer><a href="/about">About</a></footer>
+<aside aria-label="More"><a href="/docs.html#t1">Topic 1</a> <a href="/docs.html#t2">Topic 2</a> <a href="/docs.html#t3">Topic 3</a> <a href="/docs.html#t4">Topic 4</a> <a href="/docs.html#t5">Topic 5</a> <a href="/docs.html#t6">Topic 6</a> <a href="/docs.html#t7">Topic 7</a> <a href="/docs.html#t8">Topic 8</a> </aside>
+</body></html>

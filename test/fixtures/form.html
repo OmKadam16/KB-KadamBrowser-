@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture sign up</title></head>
+<body>
+<header><nav aria-label="Site"><a href="/">Home</a> <a href="/docs.html">Docs</a> <a href="/form.html">Sign up</a></nav></header>
+<main>
+<h1>Sign up</h1>
+<form onsubmit="event.preventDefault(); document.getElementById('done').hidden = false;">
+  <label>Email <input type="email" name="email"></label>
+  <label>Password <input type="password" name="password"></label>
+  <label>Card number <input name="cc" autocomplete="cc-number"></label>
+  <label>Plan <select name="plan"><option>Free</option><option>Pro</option></select></label>
+  <label><input type="checkbox" name="terms"> I agree</label>
+  <button>Create account</button>
+</form>
+<p id="done" hidden role="status">Thanks for signing up</p>
+</main>
+</body></html>

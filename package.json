@@ -1,0 +1,30 @@
+{
+  "name": "kadam-browse",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Use any website from a coding agent for a few tokens a step: an MCP server that drives a Chrome window by short handles and answers with only what changed.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "kadam-browse": "dist/cli.js"
+  },
+  "main": "./dist/session.js",
+  "files": [
+    "dist",
+    "claude"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check": "npm run typecheck && npm test",
+    "bench": "npm run build && node bench/browse.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3"
+  }
+}
