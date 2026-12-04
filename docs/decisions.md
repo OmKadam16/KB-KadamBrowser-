@@ -503,11 +503,12 @@ has no such address when it is a 404 on the same site. Rerun on Sonnet 5.5:
 
 ### D-63 — Code mode for browse: a plan with logic, run without the model
 
-**Status.** Approved in stages by the user on 2026-12-03 (relayed from the
-main session's question card). Stage 0 measured and stopped (below). The
-user then chose to build the control blocks anyway, since stage 0 had tested
-only a sentence. Built and measured on 2026-12-03/04: **they did not beat
-main, so they stay off by default** (`--blocks`).
+**Status.** **Dropped (2026-12-04): measured three ways, none passed the
+stop rule, and the code is removed.** This record is what is left. Approved in
+stages by the user on 2026-12-03 (relayed from the main session's question
+card): stage 0 (a sentence) failed; the user then chose to build the control
+blocks, which Claude hardly used; a last try taught them by a hint instead,
+on the user's "if it works we keep, if not drop".
 
 **Decided on the open questions.** A plan stops before every click that
 commits to something (buy, pay, book, submit, delete, send, and anything that
@@ -527,15 +528,25 @@ pass: lean e2e tokens a run rose 4% (19,193 → 19,953) and turns did not fall
 sentence is not kept. Numbers in `bench/notes.md`.
 
 **Blocks result: off by default (2026-12-04).** All forms below were built
-(`src/plan.ts`), without the stage 0 sentence, and compared with main: lean
+(`src/plan.ts`, behind `--blocks`), without the stage 0 sentence, and compared with main: lean
 e2e tokens a run rose 3% (19,193 → 19,812), turns did not fall (7.17 →
 7.14), mean spread went from 8% to 12%, and the web tasks used 5% more
 tokens. Every run was right. The reason is plain: **Claude used a block in 1
 of the 100 runs**. What changed is the fixed cost of the added sentence,
-about 78 tokens a request. The code stays behind `--blocks`, where it costs
-nothing; whether to keep it there or remove it is the user's call.
+about 78 tokens a request.
 
-**Built differently from the draft below.**
+**Round 4c, the blocks taught by a hint: dropped (2026-12-04).** The sentence
+left the tool description; browse added one `hint:` line, once each, when four
+or more rows of a page had the same button, or the same button was clicked
+twice running. Claude then used a block in 13 of 100 runs (all of them right),
+but the runs did not get cheaper: against main run the same day, lean e2e
+tokens a run rose 2% (19,063 → 19,407) and turns did not fall (7.17 → 7.20);
+the web tasks used 4% more tokens, over the 3% allowed. The rule needed a 5%
+fall. All blocks code is removed; its last state is commit d00d3d4 in pull
+request 6. What stays: the two repetition flows in the e2e suite, with their
+fixtures, and the numbers in `bench/notes.md`.
+
+**Built differently from the draft below** (code since removed).
 - The agreed commit rule is stricter than the draft's word list: inside a
   plan every click needs the button's exact name, written in the plan, unless
   it plainly commits to nothing (a checkbox or radio, field, select, slider,
@@ -544,7 +555,7 @@ nothing; whether to keep it there or remove it is the user's call.
 - Enter and Space are refused inside a plan outside a search box, and `click
   at x y` and `drag` are refused: none can name a button. The clicks that
   `check` and a made-up `select` make follow the same rule.
-- The sentence in the tool description is: "Whole task at once: if says "x";
+- The sentence tried in the tool description was: "Whole task at once: if says "x";
   …; otherwise; …; end. repeat until says "x"; …; end. for each row "x";
   click "y" in this row; end. return text "x"."
 

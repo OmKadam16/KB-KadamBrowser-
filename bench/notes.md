@@ -253,7 +253,7 @@ a call, as D-63's first risk said it might. By the stop rule the work stops
 here. The seconds of these runs are not comparable with earlier rounds (two
 benchmarks ran at once). Playwright's MCP was not run on the two new flows.
 
-## D-63 blocks: if, repeat, for each row, return (off by default)
+## D-63 blocks: if, repeat, for each row, return (then off by default; since removed)
 
 Built after stage 0, without its sentence, and measured against main with
 `--blocks`: Sonnet 5.5, seven flows × 5 in each prompt, the ten web tasks × 3
@@ -315,6 +315,56 @@ hang is likely, not proven.
 
 The raw rows of main, stage 0 and the blocks are outside the repository, in
 the session notes folder (`round4-rows/`, with `stage.mjs` that sums them).
+
+## Round 4c: the blocks taught by a hint (dropped)
+
+The blocks sentence left the tool description. With `--blocks`, browse added
+one line to an answer, once each, only on repetition: `hint: 12 rows each have
+"Archive"; one call can do those you want: for each row "words they say";
+click "Archive" in this row; end`, or after the same click twice running,
+`repeat until says "words you want"`. No hint named a button whose words
+commit (pay, delete, send and the like). Sonnet 5.5, seven flows × 5 in each
+prompt, the ten web tasks × 3 lean; main run again the same day.
+
+| Seven flows | main | hint |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, spread, turns | 19,063, 8%, 7.17 | 19,407, 7%, 7.20 |
+| Lean: dollars per 21 runs, seconds | $0.395, 17.5 | $0.403, 16.3 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, spread, turns | 36,882, 7%, 7.20 | 37,758, 9%, 7.34 |
+| Default: dollars per 21 runs, seconds | $0.612, 17.0 | $0.621, 16.8 |
+| Round 4a's five, lean: tokens, spread, turns | 20,573, 8%, 7.56 | 21,009, 9%, 7.68 |
+| Round 4a's five, default | 38,788, 6%, 7.52 | 40,449, 11%, 7.84 |
+
+| Lean, tokens a run ± sd (5 runs), turns | main | hint |
+|---|---:|---:|
+| Book appointment | 14,966 ± 503, 6.0 | 15,627 ± 1,123, 6.2 |
+| Quote wizard | 20,503 ± 3,197, 7.4 | 20,556 ± 2,003, 7.4 |
+| Sign up and log in | 31,015 ± 842, 11.0 | 30,816 ± 1,798, 11.0 |
+| Shop checkout | 19,377 ± 2,459, 6.2 | 21,380 ± 2,707, 6.6 |
+| Helpdesk ticket | 17,002 ± 935, 7.2 | 16,668 ± 1,800, 7.2 |
+| Load more | 19,640 ± 2,194, 7.4 | 22,422 ± 631, 8.0 |
+| Archive done | 10,941 ± 160, 5.0 | 8,377 ± 195, 4.0 |
+
+| Ten web tasks, lean × 3 | main | hint |
+|---|---:|---:|
+| Right | 30/30 | 30/30 |
+| Tokens a run, spread, turns | 4,674, 0%, 2.40 | 4,879, 5%, 2.50 |
+| Dollars per 20 runs | $0.148 | $0.146 |
+
+**Verdict: fails the stop rule, so the blocks are removed.** Lean tokens +2%
+and turns +0.4% where a 5% fall was needed; web tokens +4% where 3% is the
+limit. Default (+2%), runs right and spread were within it.
+
+What the hint did do: Claude used a block in 13 of 100 runs (1 of 100 with the
+sentence), all right. "Archive done" lean went from 5 turns to 4 (−23%
+tokens), mostly by putting the clicks in one call, with or without a block.
+"Load more" lean got dearer (+14%): Claude kept clicking one call at a time and
+used a block only for the last step. The two together: no change.
+
+After the removal `src/` is the same as main's. `npm run check`: 79/79 (main's
+78 and the repetition flow). `npm run bench`: 14/14, 5,263 tokens.
 
 ## Where it is still weak
 

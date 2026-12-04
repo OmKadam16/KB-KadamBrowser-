@@ -34,8 +34,6 @@ if (flag("--help") || flag("-h")) {
   kadam-browse --attach [<folder>]               use your own running Chrome instead; first turn on
                                                  remote debugging at chrome://inspect/#remote-debugging
   kadam-browse try <url> ["click b3; ..."]      open a page and run steps once
-  --blocks                                       also read if, repeat until, for each row,
-                                                 remember and return in the steps (D-63)
   --test-sites                                   type test passwords and test cards on localhost,
                                                  127.0.0.1, [::1], *.localhost and *.test only
 
@@ -64,7 +62,6 @@ const warm = !flag("--no-warm") && process.env.KADAM_BROWSE_WARM !== "0";
 const headless = flag("--headless") || process.env.KADAM_BROWSE_HEADLESS === "1";
 // D-61: test passwords and cards on local development hosts only (tests, the benchmark, your own app).
 const testSites = flag("--test-sites");
-const blocks = flag("--blocks");
 const profile = resolve(option("--profile") ?? defaultProfile());
 const chrome = findChrome() ?? (attach !== undefined ? "" : null);
 if (chrome === null) {
@@ -73,7 +70,7 @@ if (chrome === null) {
 }
 
 if (args[0] === "try") {
-  const session = new BrowseSession({ chrome, profile, headless, attach, testSites, blocks });
+  const session = new BrowseSession({ chrome, profile, headless, attach, testSites });
   try {
     process.stdout.write(`${(await session.open(args[1] ?? "")).join("\n")}\n`);
     if (args[2] !== undefined) process.stdout.write(`${(await session.run(args[2])).lines.join("\n")}\n`);
@@ -83,5 +80,5 @@ if (args[0] === "try") {
   process.exit(0);
 }
 
-await serve({ chrome, profile, headless, attach, warm, testSites, blocks });
+await serve({ chrome, profile, headless, attach, warm, testSites });
 process.exit(0);

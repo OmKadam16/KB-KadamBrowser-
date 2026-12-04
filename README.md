@@ -141,41 +141,6 @@ Text a page changes by itself (a clock, a counter, a live price) is learned
 when the page keeps changing after it has loaded, and is then left out of what
 a step says changed.
 
-### Blocks (`--blocks`, off by default)
-
-Started with `--blocks`, the same `steps` can also decide things, so one
-call can run what would take several (D-63). It is off because measuring did
-not show a gain: Claude rarely wrote a block, and naming the forms costs about
-78 tokens a request (`bench/notes.md`). Each part is its own step, and a
-block ends with `end`:
-
-```text
-repeat until the page says "The Quiet Orchard"; click "Load more"; end
-for each row "The Quiet Orchard"; click "Add to wishlist" in this row; remember book as this row; end
-return book
-```
-
-| Form | Meaning |
-|---|---|
-| `if CONDITION` … `otherwise` … `end` | one of two sets of steps |
-| `repeat until CONDITION [at most N times]` … `end` | again, until it holds (10 rounds, 20 at most) |
-| `for each row "words"` … `end` | once for each list item or table row that says the words; `in this row` acts inside it |
-| `remember NAME as VALUE`, then `{NAME}` | keeps a value; used only on the site it was read from, never in an address |
-| `return VALUE or NAME, …` | only a `done:` line and these come back |
-
-`CONDITION`: `says "words"`, `does not say "words"`, `there is "Name"`,
-`"Field" is invalid`, `this row says "words"`. `VALUE`: `text "words"`,
-`value of "Field"`, `count "words"`, `this row`.
-
-Inside a plan a click that may commit to something (any button, and a link
-whose name says so) happens only when the plan names that exact button, not by
-handle; a button whose name says pay, buy, delete, send and the like happens
-once for each line that names it (once a row in `for each row`); Enter is
-refused outside a search box, as are `drag` and `click at x y`; and a step that lands on a site the plan did not
-name stops it. A plan also stops after 100 steps, 60 seconds, or a loop round
-that changes nothing. It then says the line, what was already clicked, and
-shows the page.
-
 ## The browser window and your sign-ins
 
 Kadam browse opens its own Chrome window with its own profile, by default in
