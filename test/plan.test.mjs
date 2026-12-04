@@ -5,7 +5,6 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
 import { isPlan, mayClick, parsePlan, runPlan } from "../dist/plan.js";
-import { TOOLS, toolsFor } from "../dist/server.js";
 import { BrowseSession } from "../dist/session.js";
 import { chrome, serveFixtures, tempProfile, removeProfile } from "./helpers.mjs";
 
@@ -92,12 +91,6 @@ test("a plan stops: a commit button twice, another site, a remembered value take
   got = await plan('click "Continue"; return text "Missing"');
   assert.equal(got.failed, true);
   assert.match(got.said, /nothing on the page says "Missing"/);
-});
-
-test("the forms are said only with --blocks", () => {
-  assert.equal(toolsFor(false), TOOLS);
-  assert.match(toolsFor(true)[0].description, /for each row "x"/);
-  assert.ok(JSON.stringify(toolsFor(true)).length < 640, String(JSON.stringify(toolsFor(true)).length));
 });
 
 const skip = chrome === null ? "no Chrome installed" : false;
@@ -190,4 +183,35 @@ test("a plan without return answers as usual; a refused click says where it stop
   // The same click as its own step works as always.
   step = await run(`click ${handle}`);
   assert.equal(step.failed, false, step.said);
+});
+
+test("the forms are taught by one line, only where the work repeats, and once", { skip }, async () => {
+  const profiles = [tempProfile(), tempProfile()];
+  const fresh = new BrowseSession({ chrome, profile: profiles[0], headless: true, blocks: true });
+  const say = async (steps) => (await fresh.run(steps)).lines.join("\n");
+  const hints = (said) => said.split("\n").filter((line) => line.startsWith("hint: "));
+  try {
+    let said = await say(`open ${site.origin}/inbox.html`);
+    assert.deepEqual(hints(said), ['hint: 12 rows each have "Archive"; one call can do those you want: for each row "words they say"; click "Archive" in this row; end']);
+    assert.deepEqual(hints(await say(`open ${site.origin}/inbox.html`)), []);
+    said = await say(`open ${site.origin}/catalog.html`);
+    assert.match(hints(said).join(), /5 rows each have "Add to wishlist"/);
+    assert.deepEqual(hints(await say('click "Load more"')), []);
+    said = await say('wait for "The Understudy"; click "Load more"');
+    assert.deepEqual(hints(said), ['hint: "Load more" twice; one call can repeat it: repeat until says "words you want"; click "Load more"; end']);
+    assert.deepEqual(hints(await say('click "Load more"')), []);
+    // The same words on two pages of a form, with typing between, are not repetition.
+    await say(`open ${site.origin}/quote.html`);
+    said = await say('type "Full name" "Ada Lovelace"; type "Email address" "ada@example.com"; type "Date of birth" "10/12/1985"; click "Continue"; type "Registration number" "KD19 XYZ"; select "Make" "Toyota"; type "Year it was made" "2019"; type "Miles you drive a year" "12500"; click "Continue"');
+    assert.deepEqual(hints(said), []);
+  } finally {
+    fresh.close();
+  }
+  const without = new BrowseSession({ chrome, profile: profiles[1], headless: true });
+  try {
+    assert.deepEqual(hints((await without.run(`open ${site.origin}/inbox.html`)).lines.join("\n")), []);
+  } finally {
+    without.close();
+    profiles.forEach(removeProfile);
+  }
 });

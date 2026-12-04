@@ -195,6 +195,15 @@ export function mayClick(click: Clicked): string | null {
 
 export const commits = (target: Target): boolean => COMMITS.test(target.name);
 
+// The blocks are not in the tool description: they are taught by one line, only where the work repeats.
+
+/** A button name worth a hint: one that can be written in a step, and that commits to nothing by its words. */
+export const hintable = (name: string): boolean => name !== "" && name.length <= 40 && !/["\n{}…]/.test(name) && !COMMITS.test(name);
+
+export const repeatHint = (name: string): string => `hint: "${name}" twice; one call can repeat it: repeat until says "words you want"; click "${name}"; end`;
+
+export const rowsHint = (name: string, rows: number): string => `hint: ${rows} rows each have "${name}"; one call can do those you want: for each row "words they say"; click "${name}" in this row; end`;
+
 export interface StepOutcome {
   readonly lines: string[];
   readonly failed: string | null;

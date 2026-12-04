@@ -7,7 +7,7 @@ import { AttachedChrome, BrowseChrome, type Target } from "./chrome.js";
 import { type PageLink } from "./cdp.js";
 import { CAPTCHA, changedTemplates, describeChange, isNewPage, normalizeUrl, quote, splitSteps, splitWords, template, token, type Snapshot, type Word } from "./describe.js";
 import { PAGE_SCRIPT } from "./page-script.js";
-import { hasReturn, isPlan, parsePlan, runPlan, type PlanHost, type Row, type Target as ClickTarget } from "./plan.js";
+import { hasReturn, hintable, isPlan, parsePlan, repeatHint, rowsHint, runPlan, type PlanHost, type Row, type Target as ClickTarget } from "./plan.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve as resolvePath, sep } from "node:path";
@@ -531,10 +531,13 @@ export class BrowseSession {
     const lines: string[] = [...this.#intro()];
     const run = await this.#begin();
     let failed = false;
+    let again: string | null = null;
     for (const [index, step] of steps.entries()) {
       // The step is said before its answer when there are several (an open step's answer says where it is).
       if (steps.length > 1) lines.push(...echo(step));
+      const before = run.current;
       const said = await this.#one(step, run, index === 0, index === steps.length - 1, images);
+      if (this.#options.blocks === true && !said.some((line) => FAILED.test(line))) again = this.#clickedAgain(step, before, said) ?? again;
       lines.push(...said);
       if (said.some((line) => FAILED.test(line))) {
         failed = true;
@@ -545,8 +548,43 @@ export class BrowseSession {
     }
     this.#between = false;
     if (run.moved && !failed) lines.push(...(await this.#arrived(lines)));
+    if (this.#options.blocks === true && !failed && !run.current.captcha) {
+      const hint = again ?? (await this.#alike(run.current.url));
+      if (hint !== null) lines.push(hint);
+    }
     this.#last = run.current;
     return { lines: lines.map((line) => this.mask(line)), failed, images };
+  }
+
+  /** The button or link the last acting step clicked, by its words. */
+  #clicked: string | null = null;
+  /** Hints already said, so each is said once. */
+  readonly #hinted = new Set<string>();
+
+  #once(key: string, hint: string): string | null {
+    if (this.#hinted.has(key)) return null;
+    this.#hinted.add(key);
+    return hint;
+  }
+
+  /** A hint when this step clicks what the step before it clicked (looking and waiting in between aside), and the page answers. */
+  #clickedAgain(step: string, before: Snapshot, said: readonly string[]): string | null {
+    const words = splitWords(step);
+    const verb = words[0]?.text.toLowerCase() ?? "";
+    if (/^(wait|read|find|outline|look|scroll|tabs|console|requests)$/.test(verb)) return null;
+    const word = words.length === 2 && verb === "click" ? words[1]! : undefined;
+    const name = word === undefined ? null : word.quoted ? word.text : /^[blt]\d+$/.test(word.text) ? before.things[word.text]?.n ?? null : null;
+    const same = name !== null && name === this.#clicked;
+    this.#clicked = name;
+    if (!same || !hintable(name) || said.includes("nothing changed")) return null;
+    return this.#once(`again ${name}`, repeatHint(name));
+  }
+
+  /** A hint when four or more rows of this page have the same button. */
+  async #alike(url: string): Promise<string | null> {
+    const found = await this.#call<{ name: string; rows: number } | null>("K.rowsAlike()").catch(() => null);
+    if (found === null || !hintable(found.name)) return null;
+    return this.#once(`rows ${url.split(/[?#]/)[0]} ${found.name}`, rowsHint(found.name, found.rows));
   }
 
   async #begin(): Promise<Running> {

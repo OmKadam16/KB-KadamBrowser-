@@ -1352,6 +1352,22 @@ K.heldRow = (state, index, row, name) => {
   const inside = (equal.length > 0 ? equal : things.filter((thing) => thing.name.toLowerCase().includes(want))).map((thing) => ({ handle: thing.h, name: thing.name }));
   return { text: planRow(el).text, things: inside, state };
 };
+/** The button name that the most rows have, when four or more rows do. */
+K.rowsAlike = () => {
+  const rows = new Set(planRows());
+  const named = new Map();
+  for (const doc of documents()) {
+    for (const el of doc.querySelectorAll("button, [role=button], input[type=button], input[type=submit]")) {
+      const row = el.closest(PLAN_ROWS);
+      if (!row || !rows.has(row) || !el.checkVisibility()) continue;
+      const name = nameOf(el, "b");
+      if (!named.has(name)) named.set(name, new Set());
+      named.get(name).add(row);
+    }
+  }
+  const [most] = [...named].filter((one) => one[1].size >= 4).sort((a, b) => b[1].size - a[1].size);
+  return most ? { name: most[0], rows: most[1].size } : null;
+};
 /** The paragraph, row or line that says the words, as shown. */
 K.line = (words) => {
   const want = planLower(words);
