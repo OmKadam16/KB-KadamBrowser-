@@ -779,7 +779,7 @@ function captcha() {
 }
 
 const BLOCK = "p,li,td,th,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,pre,figcaption,caption,label,legend,summary,button,a,option";
-function textBlocks() {
+function textBlocks(known, inside) {
   const out = [];
   if (!document.body) return out;
   const seen = new Set();
@@ -794,7 +794,14 @@ function textBlocks() {
     seen.add(block);
     if (!block.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const text = clip(clean(block.textContent), 100);
-    if (text.length > 1) out.push(text);
+    if (text.length > 1) {
+      out.push(text);
+      // The links and buttons inside these words (at most three), so new words can name them.
+      if (inside && !block.matches("a,button")) {
+        const handles = [...block.querySelectorAll("a,button,[role=link],[role=button]")].map((el) => handleOf.get(el)).filter((handle) => handle !== undefined && known[handle] !== undefined);
+        if (handles.length > 0) inside[text] = handles.slice(0, 3);
+      }
+    }
   }
   }
   return out;
@@ -857,6 +864,8 @@ K.observe = (state) => {
   const active = deepActive();
   const alerts = [...document.querySelectorAll("[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output")]
     .filter((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((node) => clip(clean(node.innerText || node.textContent), 160)).filter((text) => text !== "");
+  const inside = {};
+  const blocks = textBlocks(out, inside);
   return {
     state,
     snapshot: {
@@ -864,7 +873,7 @@ K.observe = (state) => {
       dialogs: things.filter((thing) => thing.kind === "d").map((thing) => thing.h),
       modal: modal && modal.item ? modal.item.h : null,
       focus: active && active !== document.body && active !== document.documentElement ? describeElement(active) : null,
-      alerts, blocks: textBlocks(), captcha: captcha(),
+      alerts, blocks, inside, captcha: captcha(),
       y: Math.round(scrollY), height: document.documentElement.scrollHeight,
     },
   };

@@ -14,35 +14,35 @@ Two ways to run each arm:
 
 ## Default prompt (Claude Code's own system prompt)
 
-Fixed cost of one request (`Say OK.`): No tools (harness alone) 3,393 tokens; Claude + Playwright MCP 10,771 tokens; Claude + Kadam browse 3,981 tokens.
+Fixed cost of one request (`Say OK.`): Claude + Playwright MCP 10,771 tokens; Claude + Kadam browse 3,980 tokens.
 
 | Task | Claude + Playwright MCP | Claude + Kadam browse |
 |---|---:|---:|
-| Book appointment | 161,357 tokens, tool adds 117,248, $0.0611, 26.2 s, 13.0 turns, 3/3 right | 38,773 tokens, tool adds 13,891, $0.0312, 16.6 s, 7.3 turns, 3/3 right |
-| Quote wizard | 124,590 tokens, tool adds 60,123, $0.0676, 23.3 s, 19.0 turns, 3/3 right | 38,415 tokens, tool adds 13,533, $0.0302, 20.1 s, 7.3 turns, 3/3 right |
-| Sign up and log in | 224,186 tokens, tool adds 155,195, $0.0754, 33.2 s, 20.3 turns, 3/3 right | 64,792 tokens, tool adds 24,076, $0.0375, 23.9 s, 12.0 turns, 3/3 right |
-| Shop checkout | 138,155 tokens, tool adds 97,439, $0.0666, 23.4 s, 12.0 turns, 3/3 right | 35,540 tokens, tool adds 14,051, $0.0340, 16.6 s, 6.3 turns, 3/3 right |
-| Helpdesk ticket | 218,838 tokens, tool adds 140,799, $0.0836, 30.1 s, 23.0 turns, 3/3 right | 29,724 tokens, tool adds 8,235, $0.0235, 16.7 s, 6.3 turns, 3/3 right |
-| Wikipedia | 35,187 tokens, tool adds 25,008, $0.0470, 10.3 s, 3.0 turns, 2/2 right | 8,620 tokens, tool adds 1,834, $0.0149, 6.6 s, 2.0 turns, 2/2 right |
-| Python docs | 54,268 tokens, tool adds 39,000, $0.0304, 12.6 s, 4.5 turns, 2/2 right | 8,622 tokens, tool adds 1,836, $0.0150, 6.8 s, 2.0 turns, 2/2 right |
-| Hacker News | 33,282 tokens, tool adds 23,103, $0.0183, 10.6 s, 3.0 turns, 2/2 right | 8,540 tokens, tool adds 1,754, $0.0147, 6.0 s, 2.0 turns, 2/2 right |
-| GitHub | 59,034 tokens, tool adds 42,069, $0.0309, 15.4 s, 5.0 turns, 2/2 right | 8,323 tokens, tool adds 1,537, $0.0136, 7.1 s, 2.0 turns, 2/2 right |
-| Books to Scrape | 34,224 tokens, tool adds 24,045, $0.0217, 9.9 s, 3.0 turns, 2/2 right | 8,948 tokens, tool adds 2,162, $0.0162, 7.6 s, 2.0 turns, 2/2 right |
-| TodoMVC | 58,201 tokens, tool adds 37,843, $0.0274, 12.3 s, 6.0 turns, 2/2 right | 8,931 tokens, tool adds 2,145, $0.0165, 7.3 s, 2.0 turns, 2/2 right |
-| Late text | 33,875 tokens, tool adds 20,303, $0.0204, 17.3 s, 4.0 turns, 2/2 right | 8,437 tokens, tool adds 1,651, $0.0142, 12.8 s, 2.0 turns, 2/2 right |
-| Contact form | 47,519 tokens, tool adds 27,161, $0.0263, 11.7 s, 6.0 turns, 2/2 right | 13,104 tokens, tool adds 2,925, $0.0168, 8.2 s, 3.0 turns, 2/2 right |
-| Signup | 111,858 tokens, tool adds 57,570, $0.0487, 24.1 s, 16.0 turns, 2/2 right | 23,567 tokens, tool adds 6,602, $0.0223, 12.9 s, 5.0 turns, 2/2 right |
-| File upload | 58,000 tokens, tool adds 39,339, $0.0267, 15.2 s, 5.5 turns, 2/2 right | 8,667 tokens, tool adds 1,881, $0.0152, 12.5 s, 2.0 turns, 2/2 right |
+| Book appointment | 161,357 tokens, $0.0611, 26.2 s, 13.0 turns, 3/3 right | 32,609 tokens, $0.0276, 15.9 s, 6.3 turns, 3/3 right |
+| Quote wizard | 124,590 tokens, $0.0676, 23.3 s, 19.0 turns, 3/3 right | 44,374 tokens, $0.0318, 22.0 s, 8.3 turns, 3/3 right |
+| Sign up and log in | 224,186 tokens, $0.0754, 33.2 s, 20.3 turns, 3/3 right | 57,397 tokens, $0.0343, 23.0 s, 11.0 turns, 3/3 right |
+| Shop checkout | 138,155 tokens, $0.0666, 23.4 s, 12.0 turns, 3/3 right | 33,529 tokens, $0.0327, 15.8 s, 6.0 turns, 3/3 right |
+| Helpdesk ticket | 218,838 tokens, $0.0836, 30.1 s, 23.0 turns, 3/3 right | 35,167 tokens, $0.0257, 18.3 s, 7.3 turns, 3/3 right |
+| Wikipedia | 35,187 tokens, $0.0470, 10.3 s, 3.0 turns, 2/2 right | 8,620 tokens, $0.0149, 6.6 s, 2.0 turns, 2/2 right |
+| Python docs | 54,268 tokens, $0.0304, 12.6 s, 4.5 turns, 2/2 right | 8,622 tokens, $0.0150, 6.8 s, 2.0 turns, 2/2 right |
+| Hacker News | 33,282 tokens, $0.0183, 10.6 s, 3.0 turns, 2/2 right | 8,540 tokens, $0.0147, 6.0 s, 2.0 turns, 2/2 right |
+| GitHub | 59,034 tokens, $0.0309, 15.4 s, 5.0 turns, 2/2 right | 8,323 tokens, $0.0136, 7.1 s, 2.0 turns, 2/2 right |
+| Books to Scrape | 34,224 tokens, $0.0217, 9.9 s, 3.0 turns, 2/2 right | 8,948 tokens, $0.0162, 7.6 s, 2.0 turns, 2/2 right |
+| TodoMVC | 58,201 tokens, $0.0274, 12.3 s, 6.0 turns, 2/2 right | 8,931 tokens, $0.0165, 7.3 s, 2.0 turns, 2/2 right |
+| Late text | 33,875 tokens, $0.0204, 17.3 s, 4.0 turns, 2/2 right | 8,437 tokens, $0.0142, 12.8 s, 2.0 turns, 2/2 right |
+| Contact form | 47,519 tokens, $0.0263, 11.7 s, 6.0 turns, 2/2 right | 13,104 tokens, $0.0168, 8.2 s, 3.0 turns, 2/2 right |
+| Signup | 111,858 tokens, $0.0487, 24.1 s, 16.0 turns, 2/2 right | 23,567 tokens, $0.0223, 12.9 s, 5.0 turns, 2/2 right |
+| File upload | 58,000 tokens, $0.0267, 15.2 s, 5.5 turns, 2/2 right | 8,667 tokens, $0.0152, 12.5 s, 2.0 turns, 2/2 right |
 
 Token consistency per task (all tokens of a run; mean ± standard deviation, min–max, coefficient of variation):
 
 | Task | Claude + Playwright MCP | Claude + Kadam browse |
 |---|---:|---:|
-| Book appointment | 161,357 ± 63 (161,298–161,424, CV 0%) | 38,773 ± 3,825 (35,630–43,031, CV 10%) |
-| Quote wizard | 124,590 ± 6,374 (117,231–128,388, CV 5%) | 38,415 ± 3,698 (36,265–42,685, CV 10%) |
-| Sign up and log in | 224,186 ± 50,564 (166,757–262,018, CV 23%) | 64,792 ± 6,440 (58,347–71,226, CV 10%) |
-| Shop checkout | 138,155 ± 4,397 (135,585–143,232, CV 3%) | 35,540 ± 4,317 (33,027–40,525, CV 12%) |
-| Helpdesk ticket | 218,838 ± 22,043 (197,440–241,473, CV 10%) | 29,724 ± 2,476 (28,040–32,567, CV 8%) |
+| Book appointment | 161,357 ± 63 (161,298–161,424, CV 0%) | 32,609 ± 4,410 (30,049–37,701, CV 14%) |
+| Quote wizard | 124,590 ± 6,374 (117,231–128,388, CV 5%) | 44,374 ± 13,994 (36,263–60,533, CV 32%) |
+| Sign up and log in | 224,186 ± 50,564 (166,757–262,018, CV 23%) | 57,397 ± 4,468 (53,040–61,968, CV 8%) |
+| Shop checkout | 138,155 ± 4,397 (135,585–143,232, CV 3%) | 33,529 ± 946 (32,971–34,621, CV 3%) |
+| Helpdesk ticket | 218,838 ± 22,043 (197,440–241,473, CV 10%) | 35,167 ± 2,881 (33,133–38,463, CV 8%) |
 | Wikipedia | 35,187 ± 7,777 (29,687–40,686, CV 22%) | 8,620 ± 6 (8,616–8,624, CV 0%) |
 | Python docs | 54,268 ± 8,376 (48,345–60,191, CV 15%) | 8,622 ± 11 (8,614–8,629, CV 0%) |
 | Hacker News | 33,282 ± 130 (33,190–33,374, CV 0%) | 8,540 ± 54 (8,501–8,578, CV 1%) |
@@ -56,110 +56,106 @@ Token consistency per task (all tokens of a run; mean ± standard deviation, min
 
 Claude + Playwright MCP: mean CV across tasks 10%, worst Signup 41%.
 
-Claude + Kadam browse: mean CV across tasks 3%, worst Shop checkout 12%.
+Claude + Kadam browse: mean CV across tasks 4%, worst Quote wizard 32%.
 
 
 | Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Claude + Playwright MCP | 35 | 35 | 10.7 | 3,652,269 | 2,383,287 | $1.658 | 19.6 | 10.6 |  |
-| Claude + Kadam browse | 35 | 35 | 4.7 | 833,249 | 270,011 | $0.788 | 13.1 | 6.1 | 4.0 |
+| Claude + Playwright MCP | 35 | 35 | 10.7 | 3,652,269 |  | $1.658 | 19.6 | 10.6 |  |
+| Claude + Kadam browse | 35 | 35 | 4.7 | 820,743 |  | $0.775 | 13.1 | 5.9 | 4.1 |
 
-Claude + Playwright MCP: 4.4× the tokens, 2.1× the dollars, 1.5× the seconds, 8.8× the tokens the tool adds of Kadam browse; right answers 35 against browse's 35.
+Claude + Playwright MCP: 4.4× the tokens, 2.1× the dollars, 1.5× the seconds of Kadam browse; right answers 35 against browse's 35.
 
 ## Lean prompt (same short system prompt for every arm)
 
-Fixed cost of one request (`Say OK.`): No tools (harness alone) 926 tokens; Claude + Playwright MCP 8,310 tokens; Claude + Kadam browse 1,520 tokens.
+Fixed cost of one request (`Say OK.`): Claude + Playwright MCP 8,310 tokens; Claude + Kadam browse 1,524 tokens.
 
 | Task | Claude + Playwright MCP | Claude + Kadam browse |
 |---|---:|---:|
-| Book appointment | 115,300 tokens, tool adds 102,960, $0.0515, 20.5 s, 13.3 turns, 3/3 right | 14,725 tokens, tool adds 9,172, $0.0161, 14.3 s, 6.0 turns, 3/3 right |
-| Quote wizard | 120,987 tokens, tool adds 103,403, $0.0581, 23.2 s, 19.0 turns, 3/3 right | 22,815 tokens, tool adds 15,411, $0.0209, 20.8 s, 8.0 turns, 3/3 right |
-| Sign up and log in | 189,788 tokens, tool adds 170,352, $0.0645, 30.4 s, 21.0 turns, 3/3 right | 35,971 tokens, tool adds 24,865, $0.0270, 24.7 s, 12.0 turns, 3/3 right |
-| Shop checkout | 134,476 tokens, tool adds 122,753, $0.0668, 19.8 s, 12.7 turns, 3/3 right | 23,465 tokens, tool adds 16,678, $0.0255, 18.9 s, 7.3 turns, 3/3 right |
-| Helpdesk ticket | 136,366 tokens, tool adds 117,239, $0.0581, 24.3 s, 20.7 turns, 3/3 right | 15,586 tokens, tool adds 9,416, $0.0149, 16.6 s, 6.7 turns, 3/3 right |
-| Wikipedia | 24,769 tokens, tool adds 21,993, $0.0382, 8.2 s, 3.0 turns, 2/2 right | 3,700 tokens, tool adds 1,849, $0.0066, 7.1 s, 2.0 turns, 2/2 right |
-| Python docs | 37,239 tokens, tool adds 33,537, $0.0192, 10.5 s, 4.0 turns, 2/2 right | 4,734 tokens, tool adds 2,420, $0.0078, 7.0 s, 2.5 turns, 2/2 right |
-| Hacker News | 21,774 tokens, tool adds 18,535, $0.0096, 8.6 s, 3.5 turns, 2/2 right | 3,589 tokens, tool adds 1,738, $0.0061, 9.3 s, 2.0 turns, 2/2 right |
-| GitHub | 62,126 tokens, tool adds 56,110, $0.0271, 16.2 s, 6.5 turns, 2/2 right | 3,611 tokens, tool adds 1,760, $0.0061, 8.6 s, 2.0 turns, 2/2 right |
-| Books to Scrape | 26,672 tokens, tool adds 23,896, $0.0120, 9.7 s, 3.0 turns, 2/2 right | 4,029 tokens, tool adds 2,178, $0.0078, 7.1 s, 2.0 turns, 2/2 right |
-| TodoMVC | 45,924 tokens, tool adds 40,371, $0.0184, 12.1 s, 6.0 turns, 2/2 right | 3,988 tokens, tool adds 2,137, $0.0080, 7.6 s, 2.0 turns, 2/2 right |
-| Late text | 26,494 tokens, tool adds 22,792, $0.0118, 17.2 s, 4.0 turns, 2/2 right | 3,520 tokens, tool adds 1,669, $0.0058, 12.7 s, 2.0 turns, 2/2 right |
-| Contact form | 37,670 tokens, tool adds 32,117, $0.0173, 12.3 s, 6.0 turns, 2/2 right | 5,716 tokens, tool adds 2,939, $0.0081, 8.2 s, 3.0 turns, 2/2 right |
-| Signup | 90,876 tokens, tool adds 76,068, $0.0392, 23.9 s, 16.0 turns, 2/2 right | 11,277 tokens, tool adds 6,649, $0.0138, 12.8 s, 5.0 turns, 2/2 right |
-| File upload | 46,842 tokens, tool adds 41,289, $0.0197, 15.0 s, 6.0 turns, 2/2 right | 3,758 tokens, tool adds 1,907, $0.0075, 12.3 s, 2.0 turns, 2/2 right |
+| Book appointment | 115,300 tokens, $0.0515, 20.5 s, 13.3 turns, 3/3 right | 14,377 tokens, $0.0153, 14.4 s, 6.0 turns, 3/3 right |
+| Quote wizard | 120,987 tokens, $0.0581, 23.2 s, 19.0 turns, 3/3 right | 21,412 tokens, $0.0202, 20.3 s, 7.7 turns, 3/3 right |
+| Sign up and log in | 189,788 tokens, $0.0645, 30.4 s, 21.0 turns, 3/3 right | 31,468 tokens, $0.0248, 23.7 s, 11.0 turns, 3/3 right |
+| Shop checkout | 134,476 tokens, $0.0668, 19.8 s, 12.7 turns, 3/3 right | 18,369 tokens, $0.0216, 15.7 s, 6.0 turns, 3/3 right |
+| Helpdesk ticket | 136,366 tokens, $0.0581, 24.3 s, 20.7 turns, 3/3 right | 16,083 tokens, $0.0149, 21.9 s, 7.0 turns, 3/3 right |
+| Wikipedia | 24,769 tokens, $0.0382, 8.2 s, 3.0 turns, 2/2 right | 3,733 tokens, $0.0067, 6.4 s, 2.0 turns, 2/2 right |
+| Python docs | 37,239 tokens, $0.0192, 10.5 s, 4.0 turns, 2/2 right | 5,753 tokens, $0.0086, 7.7 s, 3.0 turns, 2/2 right |
+| Hacker News | 21,774 tokens, $0.0096, 8.6 s, 3.5 turns, 2/2 right | 3,574 tokens, $0.0060, 6.1 s, 2.0 turns, 2/2 right |
+| GitHub | 62,126 tokens, $0.0271, 16.2 s, 6.5 turns, 2/2 right | 3,409 tokens, $0.0053, 8.1 s, 2.0 turns, 2/2 right |
+| Books to Scrape | 26,672 tokens, $0.0120, 9.7 s, 3.0 turns, 2/2 right | 4,026 tokens, $0.0078, 7.1 s, 2.0 turns, 2/2 right |
+| TodoMVC | 45,924 tokens, $0.0184, 12.1 s, 6.0 turns, 2/2 right | 4,002 tokens, $0.0081, 7.8 s, 2.0 turns, 2/2 right |
+| Late text | 26,494 tokens, $0.0118, 17.2 s, 4.0 turns, 2/2 right | 3,529 tokens, $0.0059, 12.7 s, 2.0 turns, 2/2 right |
+| Contact form | 37,670 tokens, $0.0173, 12.3 s, 6.0 turns, 2/2 right | 5,722 tokens, $0.0081, 7.8 s, 3.0 turns, 2/2 right |
+| Signup | 90,876 tokens, $0.0392, 23.9 s, 16.0 turns, 2/2 right | 11,270 tokens, $0.0138, 12.3 s, 5.0 turns, 2/2 right |
+| File upload | 46,842 tokens, $0.0197, 15.0 s, 6.0 turns, 2/2 right | 3,754 tokens, $0.0075, 10.5 s, 2.0 turns, 2/2 right |
 
 Token consistency per task (all tokens of a run; mean ± standard deviation, min–max, coefficient of variation):
 
 | Task | Claude + Playwright MCP | Claude + Kadam browse |
 |---|---:|---:|
-| Book appointment | 115,300 ± 34,056 (75,982–135,589, CV 30%) | 14,725 ± 505 (14,400–15,306, CV 3%) |
-| Quote wizard | 120,987 ± 33,581 (97,451–159,443, CV 28%) | 22,815 ± 70 (22,752–22,891, CV 0%) |
-| Sign up and log in | 189,788 ± 37,981 (160,581–232,725, CV 20%) | 35,971 ± 6,394 (28,587–39,669, CV 18%) |
-| Shop checkout | 134,476 ± 13,262 (120,945–147,451, CV 10%) | 23,465 ± 5,431 (17,194–26,608, CV 23%) |
-| Helpdesk ticket | 136,366 ± 18,679 (115,938–152,573, CV 14%) | 15,586 ± 1,594 (13,747–16,573, CV 10%) |
-| Wikipedia | 24,769 ± 11 (24,761–24,777, CV 0%) | 3,700 ± 11 (3,692–3,708, CV 0%) |
-| Python docs | 37,239 ± 13,415 (27,753–46,724, CV 36%) | 4,734 ± 1,457 (3,704–5,764, CV 31%) |
-| Hacker News | 21,774 ± 6,293 (17,324–26,224, CV 29%) | 3,589 ± 2 (3,587–3,590, CV 0%) |
-| GitHub | 62,126 ± 7,141 (57,076–67,175, CV 11%) | 3,611 ± 299 (3,399–3,822, CV 8%) |
-| Books to Scrape | 26,672 ± 6 (26,668–26,676, CV 0%) | 4,029 ± 6 (4,025–4,033, CV 0%) |
-| TodoMVC | 45,924 ± 27 (45,905–45,943, CV 0%) | 3,988 ± 35 (3,963–4,012, CV 1%) |
-| Late text | 26,494 ± 11 (26,486–26,501, CV 0%) | 3,520 ± 10 (3,513–3,527, CV 0%) |
-| Contact form | 37,670 ± 2 (37,668–37,671, CV 0%) | 5,716 ± 2 (5,714–5,717, CV 0%) |
-| Signup | 90,876 ± 37,583 (64,301–117,451, CV 41%) | 11,277 ± 8 (11,271–11,282, CV 0%) |
-| File upload | 46,842 ± 2,162 (45,313–48,371, CV 5%) | 3,758 ± 7 (3,753–3,763, CV 0%) |
+| Book appointment | 115,300 ± 34,056 (75,982–135,589, CV 30%) | 14,377 ± 27 (14,346–14,395, CV 0%) |
+| Quote wizard | 120,987 ± 33,581 (97,451–159,443, CV 28%) | 21,412 ± 4,180 (18,910–26,238, CV 20%) |
+| Sign up and log in | 189,788 ± 37,981 (160,581–232,725, CV 20%) | 31,468 ± 22 (31,444–31,486, CV 0%) |
+| Shop checkout | 134,476 ± 13,262 (120,945–147,451, CV 10%) | 18,369 ± 1,298 (17,179–19,754, CV 7%) |
+| Helpdesk ticket | 136,366 ± 18,679 (115,938–152,573, CV 14%) | 16,083 ± 580 (15,702–16,750, CV 4%) |
+| Wikipedia | 24,769 ± 11 (24,761–24,777, CV 0%) | 3,733 ± 47 (3,700–3,766, CV 1%) |
+| Python docs | 37,239 ± 13,415 (27,753–46,724, CV 36%) | 5,753 ± 41 (5,724–5,782, CV 1%) |
+| Hacker News | 21,774 ± 6,293 (17,324–26,224, CV 29%) | 3,574 ± 4 (3,571–3,577, CV 0%) |
+| GitHub | 62,126 ± 7,141 (57,076–67,175, CV 11%) | 3,409 ± 3 (3,407–3,411, CV 0%) |
+| Books to Scrape | 26,672 ± 6 (26,668–26,676, CV 0%) | 4,026 ± 13 (4,017–4,035, CV 0%) |
+| TodoMVC | 45,924 ± 27 (45,905–45,943, CV 0%) | 4,002 ± 11 (3,994–4,010, CV 0%) |
+| Late text | 26,494 ± 11 (26,486–26,501, CV 0%) | 3,529 ± 5 (3,525–3,532, CV 0%) |
+| Contact form | 37,670 ± 2 (37,668–37,671, CV 0%) | 5,722 ± 2 (5,720–5,723, CV 0%) |
+| Signup | 90,876 ± 37,583 (64,301–117,451, CV 41%) | 11,270 ± 8 (11,264–11,276, CV 0%) |
+| File upload | 46,842 ± 2,162 (45,313–48,371, CV 5%) | 3,754 ± 10 (3,747–3,761, CV 0%) |
 
 Claude + Playwright MCP: mean CV across tasks 15%, worst Signup 41%.
 
-Claude + Kadam browse: mean CV across tasks 6%, worst Python docs 31%.
+Claude + Kadam browse: mean CV across tasks 2%, worst Quote wizard 20%.
 
 
 | Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Claude + Playwright MCP | 35 | 35 | 10.7 | 2,931,520 | 2,583,532 | $1.323 | 17.8 | 9.7 |  |
-| Claude + Kadam browse | 35 | 35 | 4.8 | 433,522 | 277,113 | $0.468 | 13.5 | 6.4 | 4.1 |
+| Claude + Playwright MCP | 35 | 35 | 10.7 | 2,931,520 |  | $1.323 | 17.8 | 9.7 |  |
+| Claude + Kadam browse | 35 | 35 | 4.7 | 402,670 |  | $0.446 | 13.2 | 6.2 | 4.0 |
 
-Claude + Playwright MCP: 6.8× the tokens, 2.8× the dollars, 1.3× the seconds, 9.3× the tokens the tool adds of Kadam browse; right answers 35 against browse's 35.
+Claude + Playwright MCP: 7.3× the tokens, 3.0× the dollars, 1.3× the seconds of Kadam browse; right answers 35 against browse's 35.
 
 ## Every run
 
 | Prompt | Setup | Task | Right | Turns | Input tokens | Output | Side models | Cost | Seconds | Model s | Browse s | Answer |
 |---|---|---|:-:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| default | No tools (harness alone) | (just say OK) | — | 1 | 3,390 | 4 | 0 | $0.0111 | 3.8 | 0.8 |  | OK |
-| default | No tools (harness alone) | (just say OK) | — | 1 | 3,387 | 5 | 0 | $0.0111 | 4.0 | 1.2 |  | OK. |
-| default | Claude + Kadam browse | (just say OK) | yes | 1 | 3,977 | 4 | 0 | $0.0114 | 4.1 | 0.9 |  | OK |
-| default | Claude + Kadam browse | Book appointment | yes | 7 | 37,099 | 558 | 0 | $0.0309 | 16.7 | 8.8 | 4.5 | The confirmation number is BK-1327, for a beard trim on Tuesday 12 January 2027 at 10:30. |
-| default | Claude + Kadam browse | Book appointment | yes | 7 | 35,090 | 540 | 0 | $0.0292 | 16.1 | 8.9 | 3.6 | The confirmation number is BK-2265, for Ada Lovelace's Beard trim on Tuesday 12 January 2027 at 10:30. |
-| default | Claude + Kadam browse | Book appointment | yes | 8 | 42,405 | 626 | 0 | $0.0336 | 17.2 | 10.0 | 4.1 | The confirmation number is **BK-4573**, for Ada Lovelace's beard trim on Tuesday 12 January 2027 at 10:30. |
-| default | Claude + Kadam browse | Quote wizard | yes | 8 | 41,907 | 778 | 0 | $0.0319 | 20.0 | 11.4 | 5.2 | The quote is £465.00 a year, with reference Q-30668. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
-| default | Claude + Kadam browse | Quote wizard | yes | 7 | 35,577 | 688 | 0 | $0.0294 | 19.0 | 10.1 | 5.4 | The quote is £465.00 a year, with reference Q-62357. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
-| default | Claude + Kadam browse | Quote wizard | yes | 7 | 35,603 | 693 | 0 | $0.0295 | 21.3 | 12.3 | 5.5 | The quote is £465.00 a year, with reference Q-96877. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
-| default | Claude + Kadam browse | Sign up and log in | yes | 13 | 70,255 | 971 | 0 | $0.0394 | 25.5 | 16.3 | 6.5 | The account now has 1 saved address, the Home address at 1 Test Road, London N1 1AA, and the dashboard confirms it. |
-| default | Claude + Kadam browse | Sign up and log in | yes | 11 | 57,500 | 847 | 0 | $0.0350 | 22.4 | 13.4 | 5.7 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. The addresses page shows only that entry. |
-| default | Claude + Kadam browse | Sign up and log in | yes | 12 | 63,826 | 976 | 0 | $0.0380 | 23.8 | 14.3 | 5.4 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA, and it is the only one in the Addresses list. |
-| default | Claude + Kadam browse | Shop checkout | yes | 6 | 32,422 | 605 | 0 | $0.0324 | 15.8 | 7.6 | 4.9 | Your order number is ORD-167015 and the total is £58.00, for 2 × Lumo Clip desk lamp at £29.00 each. The Clip was the cheapest Lumo desk lamp in stock, since the Lumo Mini is cheaper but out of stock. |
-| default | Claude + Kadam browse | Shop checkout | yes | 6 | 32,468 | 601 | 0 | $0.0324 | 15.8 | 7.8 | 4.9 | I ordered 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-547633 and the total is £58.00. |
-| default | Claude + Kadam browse | Shop checkout | yes | 7 | 39,772 | 753 | 0 | $0.0371 | 18.2 | 9.7 | 5.7 | Order ORD-873496 is placed for 2 × Lumo Clip desk lamp (£29.00 each, the cheapest Lumo desk lamp in stock), with a total of £58.00. |
-| default | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 32,089 | 478 | 0 | $0.0234 | 17.4 | 7.8 | 6.8 | The page numbered the new ticket #1057. |
-| default | Claude + Kadam browse | Helpdesk ticket | yes | 6 | 28,123 | 443 | 0 | $0.0238 | 15.9 | 7.1 | 6.1 | The page gave the new ticket number 1085. |
-| default | Claude + Kadam browse | Helpdesk ticket | yes | 6 | 27,576 | 464 | 0 | $0.0234 | 16.7 | 7.5 | 6.3 | The page gave the new ticket the number 1060. |
-| lean | No tools (harness alone) | (just say OK) | — | 1 | 922 | 4 | 0 | $0.0037 | 3.7 | 1.0 |  | OK |
-| lean | No tools (harness alone) | (just say OK) | — | 1 | 921 | 4 | 0 | $0.0037 | 3.5 | 0.7 |  | OK |
-| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,511 | 5 | 0 | $0.0029 | 3.7 | 1.3 |  | OK. |
-| lean | Claude + Kadam browse | Book appointment | yes | 6 | 13,930 | 470 | 0 | $0.0163 | 13.8 | 7.2 | 4.0 | Booked it; the confirmation number is **BK-3573**. It's for a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace. |
-| lean | Claude + Kadam browse | Book appointment | yes | 6 | 13,924 | 544 | 0 | $0.0157 | 15.4 | 8.7 | 4.0 | I've booked the appointment, and the confirmation number is **BK-4798**. It's a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace. |
-| lean | Claude + Kadam browse | Book appointment | yes | 6 | 14,810 | 496 | 0 | $0.0162 | 13.9 | 7.7 | 3.7 | The booking went through. The confirmation number is **BK-9416** for Ada Lovelace's Beard trim on Tuesday 12 January 2027 at 10:30. |
-| lean | Claude + Kadam browse | Quote wizard | yes | 8 | 22,058 | 744 | 0 | $0.0221 | 18.6 | 9.9 | 5.7 | The quote is £465.00 a year, and the reference is Q-77675. The site refused ada@example.com because it already had a quote, so I used ada.lovelace@example.org. |
-| lean | Claude + Kadam browse | Quote wizard | yes | 8 | 22,144 | 747 | 0 | $0.0205 | 20.0 | 9.7 | 7.0 | The quote is £465.00 a year, with reference Q-27457. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
-| lean | Claude + Kadam browse | Quote wizard | yes | 8 | 22,022 | 730 | 0 | $0.0202 | 23.9 | 11.5 | 7.4 | The quote is £465.00 a year, with reference Q-54349. The site refused ada@example.com because that email already has a quote, so I used ada.lovelace@example.org. |
-| lean | Claude + Kadam browse | Sign up and log in | yes | 13 | 38,661 | 995 | 0 | $0.0294 | 27.1 | 16.4 | 7.1 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. |
-| lean | Claude + Kadam browse | Sign up and log in | yes | 10 | 27,792 | 795 | 0 | $0.0233 | 20.2 | 11.9 | 5.6 | The account now has 1 saved address: Home, 1 Test Road, London N1 1AA. The dashboard says "You have 1 saved address." |
-| lean | Claude + Kadam browse | Sign up and log in | yes | 13 | 38,656 | 1,013 | 0 | $0.0282 | 26.9 | 19.2 | 5.4 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. The dashboard says "You have 1 saved address." |
-| lean | Claude + Kadam browse | Shop checkout | yes | 8 | 25,787 | 821 | 0 | $0.0298 | 19.8 | 11.3 | 5.7 | I checked out 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-682298 and the total is £58.00. |
-| lean | Claude + Kadam browse | Shop checkout | yes | 6 | 16,611 | 583 | 0 | $0.0187 | 17.5 | 9.0 | 5.0 | Your order number is ORD-716318, and the total was £58.00 for 2 Lumo Clip desk lamps at £29.00 each. That was the cheapest Lumo desk lamp in stock, since the Lumo Mini at £24.50 was out of stock. |
-| lean | Claude + Kadam browse | Shop checkout | yes | 8 | 25,781 | 811 | 0 | $0.0281 | 19.4 | 10.7 | 6.0 | I ordered 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-716371 and the total is £58.00. |
-| lean | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 16,076 | 497 | 0 | $0.0164 | 16.6 | 8.2 | 5.8 | The page gave the new ticket the number 1073. |
-| lean | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 15,941 | 497 | 0 | $0.0148 | 16.5 | 8.4 | 5.3 | The page numbered the new ticket **#1051**. |
-| lean | Claude + Kadam browse | Helpdesk ticket | yes | 6 | 13,309 | 438 | 0 | $0.0135 | 16.8 | 7.3 | 6.0 | The page gave the new ticket the number #1066. |
+| default | Claude + Kadam browse | (just say OK) | yes | 1 | 3,974 | 5 | 0 | $0.0114 | 4.5 | 0.9 |  | OK. |
+| default | Claude + Kadam browse | Book appointment | yes | 6 | 29,582 | 467 | 0 | $0.0260 | 13.9 | 7.1 | 4.0 | The booking went through. The confirmation number is **BK-8975**, for a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace. |
+| default | Claude + Kadam browse | Book appointment | yes | 7 | 37,137 | 564 | 0 | $0.0310 | 15.9 | 8.5 | 4.5 | The confirmation number is BK-7598, for Ada Lovelace's beard trim on Tuesday 12 January 2027 at 10:30. |
+| default | Claude + Kadam browse | Book appointment | yes | 6 | 29,621 | 457 | 0 | $0.0259 | 17.7 | 7.4 | 5.8 | The confirmation number is BK-2522, for a Beard trim on Tuesday 12 January 2027 at 10:30. |
+| default | Claude + Kadam browse | Quote wizard | yes | 7 | 35,620 | 705 | 0 | $0.0296 | 21.4 | 10.6 | 7.0 | The quote is £465.00 a year, with reference Q-88716. The site refused ada@example.com because it already had a quote for it, so I used ada.lovelace@example.org. |
+| default | Claude + Kadam browse | Quote wizard | yes | 7 | 35,572 | 691 | 0 | $0.0294 | 19.0 | 9.9 | 5.6 | The quote is £465.00 a year, with reference Q-42518. The site rejected ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
+| default | Claude + Kadam browse | Quote wizard | yes | 11 | 59,598 | 935 | 0 | $0.0363 | 25.5 | 14.0 | 7.4 | The quote is £465.00 a year, with reference Q-82099. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
+| default | Claude + Kadam browse | Sign up and log in | yes | 10 | 52,223 | 817 | 0 | $0.0340 | 22.3 | 12.2 | 6.4 | The account now has 1 saved address, the Home address at 1 Test Road, London N1 1AA. I counted it from the Addresses page after saving. The dashboard showed 0 before I added it, and I didn't reload it afterwards. |
+| default | Claude + Kadam browse | Sign up and log in | yes | 11 | 56,352 | 831 | 0 | $0.0337 | 23.2 | 13.1 | 6.9 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. |
+| default | Claude + Kadam browse | Sign up and log in | yes | 12 | 61,084 | 884 | 0 | $0.0350 | 23.5 | 14.1 | 6.8 | The account now has 1 saved address: Home, 1 Test Road, London N1 1AA. |
+| default | Claude + Kadam browse | Shop checkout | yes | 6 | 32,390 | 581 | 0 | $0.0322 | 15.8 | 8.4 | 4.3 | I ordered 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-980487 and the total is £58.00. |
+| default | Claude + Kadam browse | Shop checkout | yes | 6 | 34,027 | 594 | 0 | $0.0337 | 15.7 | 8.6 | 4.2 | I ordered 2 Lumo Clip desk lamps, the cheapest in-stock Lumo desk lamp at £29.00 each. The order number is ORD-440323 and the total is £58.00. |
+| default | Claude + Kadam browse | Shop checkout | yes | 6 | 32,410 | 585 | 0 | $0.0322 | 15.9 | 8.2 | 4.7 | I ordered 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-918071 and the total is £58.00. |
+| default | Claude + Kadam browse | Helpdesk ticket | yes | 8 | 37,873 | 590 | 0 | $0.0264 | 19.2 | 9.6 | 6.4 | The page numbered the new ticket #1059. |
+| default | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 33,378 | 526 | 0 | $0.0258 | 17.1 | 8.6 | 5.4 | The page gave the new ticket the number 1076. |
+| default | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 32,636 | 497 | 0 | $0.0247 | 18.5 | 8.0 | 7.2 | The page gave the new ticket the number #1089. |
+| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,519 | 5 | 0 | $0.0039 | 4.8 | 1.6 |  | OK. |
+| lean | Claude + Kadam browse | Book appointment | yes | 6 | 13,882 | 464 | 0 | $0.0162 | 14.9 | 7.7 | 4.0 | Confirming the booking went through; it did. The confirmation number is BK-5412, for a Beard trim on Tuesday 12 January 2027 at 10:30. |
+| lean | Claude + Kadam browse | Book appointment | yes | 6 | 13,942 | 453 | 0 | $0.0148 | 13.6 | 6.9 | 4.1 | The beard trim is booked for Tuesday 12 January 2027 at 10:30, and the confirmation number is BK-3552. |
+| lean | Claude + Kadam browse | Book appointment | yes | 6 | 13,924 | 467 | 0 | $0.0149 | 14.6 | 7.7 | 4.1 | Booked: the confirmation number is **BK-6720**, for a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace. |
+| lean | Claude + Kadam browse | Quote wizard | yes | 9 | 25,424 | 814 | 0 | $0.0235 | 19.7 | 10.8 | 5.5 | The quote is £465.00 a year, with reference Q-74121. The site refused ada@example.com because it already had a quote for that address. I used ada.lovelace@example.org instead. |
+| lean | Claude + Kadam browse | Quote wizard | yes | 7 | 18,218 | 692 | 0 | $0.0183 | 20.8 | 10.5 | 6.6 | The quote is £465.00 a year, with reference Q-33592. The site refused ada@example.com because it already had a quote, so I used ada.lovelace@example.org. |
+| lean | Claude + Kadam browse | Quote wizard | yes | 7 | 18,385 | 704 | 0 | $0.0189 | 20.4 | 9.1 | 7.5 | The quote is £465.00 a year, with reference Q-63743. The site refused ada@example.com because it already had a quote for that address, so I used ada.lovelace@example.org. |
+| lean | Claude + Kadam browse | Sign up and log in | yes | 11 | 30,605 | 839 | 0 | $0.0253 | 25.9 | 17.8 | 5.3 | The account now has 1 saved address: Home, at 1 Test Road, London N1 1AA. I read that from the addresses page after saving it. |
+| lean | Claude + Kadam browse | Sign up and log in | yes | 11 | 30,598 | 875 | 0 | $0.0243 | 22.5 | 14.1 | 5.3 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. I counted it on the Addresses page, which lists only that entry. I didn't go back to the dashboard to check its count. |
+| lean | Claude + Kadam browse | Sign up and log in | yes | 11 | 30,614 | 872 | 0 | $0.0248 | 22.6 | 13.3 | 5.8 | The account now has 1 saved address, Home at 1 Test Road, London N1 1AA. I signed up, logged in and added it. The dashboard confirms "You now have 1 saved address." |
+| lean | Claude + Kadam browse | Shop checkout | yes | 6 | 19,181 | 573 | 0 | $0.0247 | 14.9 | 8.1 | 4.2 | I ordered 2 Lumo Clip desk lamps (£29.00 each, the cheapest Lumo desk lamp in stock). The order number is ORD-807656 and the total is £58.00. |
+| lean | Claude + Kadam browse | Shop checkout | yes | 6 | 16,617 | 562 | 0 | $0.0185 | 16.4 | 8.3 | 5.0 | Your order number is ORD-572462, and the total is £58.00 for 2 Lumo Clip desk lamps at £29.00 each. That was the cheapest Lumo desk lamp in stock. |
+| lean | Claude + Kadam browse | Shop checkout | yes | 6 | 17,611 | 564 | 0 | $0.0216 | 15.9 | 8.3 | 4.8 | The order number is ORD-126877, and the total is £58.00 for 2 Lumo Clip desk lamps at £29.00 each. The Lumo Mini was cheaper but out of stock. |
+| lean | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 16,188 | 562 | 0 | $0.0171 | 25.4 | 16.0 | 5.5 | The page gave the new ticket number 1074. |
+| lean | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 15,198 | 504 | 0 | $0.0137 | 18.9 | 8.3 | 8.0 | The page gave the new ticket the number #1072. |
+| lean | Claude + Kadam browse | Helpdesk ticket | yes | 7 | 15,300 | 496 | 0 | $0.0139 | 21.5 | 8.7 | 7.9 | The page gave the new ticket the number 1088. |
 | default | Claude + Playwright MCP | (just say OK) | yes | 1 | 10,769 | 5 | 0 | $0.0121 | 4.6 | 0.9 |  | OK. |
 | default | Claude + Playwright MCP | Book appointment | yes | 13 | 160,437 | 861 | 0 | $0.0610 | 25.4 | 13.5 |  | The confirmation number is **BK-1457**, for the Beard trim on Tuesday 12 January 2027 at 10:30. |
 | default | Claude + Playwright MCP | Book appointment | yes | 13 | 160,465 | 883 | 0 | $0.0613 | 26.3 | 13.9 |  | The confirmation number is **BK-4120**, for a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace. |
@@ -192,6 +188,27 @@ Claude + Playwright MCP: 6.8× the tokens, 2.8× the dollars, 1.3× the seconds,
 | lean | Claude + Playwright MCP | Helpdesk ticket | yes | 21 | 151,337 | 1,236 | 0 | $0.0588 | 24.3 | 15.6 |  | The page named the new ticket **#1050**. |
 | lean | Claude + Playwright MCP | Helpdesk ticket | yes | 20 | 114,753 | 1,185 | 0 | $0.0584 | 23.7 | 13.5 |  | The page named the new ticket #1055, and its status message read "Ticket #1055 created". I didn't check the ticket list after it reloaded. |
 | lean | Claude + Playwright MCP | Helpdesk ticket | yes | 21 | 139,268 | 1,319 | 0 | $0.0571 | 24.9 | 15.4 |  | The page says "Ticket #1072 created", so the new ticket is number 1072. |
+| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,520 | 4 | 0 | $0.0029 | 3.4 | 0.9 |  | OK |
+| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,633 | 133 | 0 | $0.0075 | 6.2 | 1.9 | 1.6 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,572 | 128 | 0 | $0.0060 | 6.7 | 2.6 | 1.6 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
+| lean | Claude + Kadam browse | Python docs | yes | 3 | 5,472 | 252 | 0 | $0.0092 | 7.7 | 3.5 | 1.1 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. I got this from the json module page at docs.python.org/3/library/json.html. I opened that URL directly because the link click from the docs home page didn't work. |
+| lean | Claude + Kadam browse | Python docs | yes | 3 | 5,559 | 223 | 0 | $0.0079 | 7.8 | 2.8 | 2.0 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. This comes from the json module page in the Python 3.15 docs. |
+| lean | Claude + Kadam browse | Hacker News | yes | 2 | 3,464 | 113 | 0 | $0.0067 | 6.5 | 2.3 | 1.2 | The newest story on Hacker News' "new" page is "Designs by Gestalt, the AI model that beat professional designers". |
+| lean | Claude + Kadam browse | Hacker News | yes | 2 | 3,458 | 113 | 0 | $0.0054 | 5.8 | 2.4 | 0.6 | The newest story on Hacker News' "new" page is "Designs by Gestalt, the AI model that beat professional designers." |
+| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,305 | 102 | 0 | $0.0059 | 7.7 | 2.2 | 2.8 | The nodejs/node Issues tab shows 642 open issues. |
+| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,309 | 102 | 0 | $0.0047 | 8.5 | 2.2 | 3.6 | The nodejs/node Issues tab shows 642 open issues. |
+| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,932 | 103 | 0 | $0.0084 | 7.7 | 2.8 | 2.1 | "Tipping the Velvet" costs £53.74. |
+| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,914 | 103 | 0 | $0.0072 | 6.5 | 2.0 | 1.7 | "Tipping the Velvet" costs £53.74. |
+| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,820 | 190 | 0 | $0.0088 | 7.8 | 2.9 | 2.2 | 1 item is left. After I marked "buy milk" as done, the app showed "1 item left" for "walk the dog". |
+| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,814 | 180 | 0 | $0.0073 | 7.8 | 2.2 | 3.0 | 1 item is left. That's "walk the dog", since "buy milk" is marked done. |
+| lean | Claude + Kadam browse | Late text | yes | 2 | 3,412 | 120 | 0 | $0.0065 | 13.5 | 2.1 | 7.0 | After you press Start, the page shows "Hello World!". |
+| lean | Claude + Kadam browse | Late text | yes | 2 | 3,398 | 127 | 0 | $0.0053 | 11.8 | 2.2 | 7.0 | The text "Hello World!" appears after you press Start and the loading finishes. |
+| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,495 | 225 | 0 | $0.0088 | 7.8 | 3.9 | 1.5 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
+| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,498 | 225 | 0 | $0.0074 | 7.8 | 3.6 | 1.5 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
+| lean | Claude + Kadam browse | Signup | yes | 5 | 10,853 | 423 | 0 | $0.0138 | 12.5 | 6.5 | 3.1 | The page says: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Kadam browse | Signup | yes | 5 | 10,842 | 422 | 0 | $0.0138 | 12.0 | 6.4 | 3.1 | The page says: "Welcome, Ada Lovelace! Your account is ready." |
+| lean | Claude + Kadam browse | File upload | yes | 2 | 3,590 | 171 | 0 | $0.0075 | 10.9 | 2.8 | 5.4 | The page shows the file name "cv.txt" under "File Uploaded!". |
+| lean | Claude + Kadam browse | File upload | yes | 2 | 3,578 | 169 | 0 | $0.0074 | 10.1 | 2.4 | 4.9 | The page shows the file name **cv.txt** under "File Uploaded!". |
 | default | Claude + Kadam browse | (just say OK) | yes | 1 | 3,976 | 5 | 0 | $0.0114 | 4.0 | 0.9 |  | OK. |
 | default | Claude + Kadam browse | Wikipedia | yes | 2 | 8,496 | 128 | 0 | $0.0150 | 6.1 | 2.1 | 1.3 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
 | default | Claude + Kadam browse | Wikipedia | yes | 2 | 8,488 | 128 | 0 | $0.0149 | 7.0 | 2.1 | 2.1 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
@@ -213,27 +230,6 @@ Claude + Playwright MCP: 6.8× the tokens, 2.8× the dollars, 1.3× the seconds,
 | default | Claude + Kadam browse | Signup | yes | 5 | 23,132 | 424 | 0 | $0.0223 | 12.8 | 6.5 | 3.1 | The page ends with: "Welcome, Ada Lovelace! Your account is ready." |
 | default | Claude + Kadam browse | File upload | yes | 2 | 8,496 | 169 | 0 | $0.0152 | 11.4 | 2.5 | 6.2 | The page shows the file name **cv.txt** under "File Uploaded!". |
 | default | Claude + Kadam browse | File upload | yes | 2 | 8,499 | 170 | 0 | $0.0152 | 13.7 | 2.7 | 7.9 | The page shows the file name **cv.txt** under "File Uploaded!". |
-| lean | Claude + Kadam browse | (just say OK) | yes | 1 | 1,519 | 5 | 0 | $0.0029 | 3.8 | 0.9 |  | OK. |
-| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,564 | 128 | 0 | $0.0072 | 6.3 | 2.1 | 1.4 | Grace Hopper retired from the US Navy for the last time in 1986, on August 14, according to Wikipedia. |
-| lean | Claude + Kadam browse | Wikipedia | yes | 2 | 3,576 | 132 | 0 | $0.0060 | 7.8 | 4.1 | 1.3 | Grace Hopper retired from the US Navy for the last time in 1986 (August 14, 1986), according to Wikipedia. |
-| lean | Claude + Kadam browse | Python docs | yes | 2 | 3,564 | 140 | 0 | $0.0073 | 6.1 | 2.4 | 1.1 | `sort_keys=True` in `json.dumps` makes dictionaries come out sorted by key. The default is `False`. I got this from the json module page at docs.python.org. |
-| lean | Claude + Kadam browse | Python docs | yes | 3 | 5,496 | 268 | 0 | $0.0082 | 7.8 | 3.6 | 1.1 | `sort_keys=True` makes `json.dumps` output dictionaries sorted by key. The default is `False`. (I found this in the json module docs at docs.python.org/3/library/json.html. I opened that URL directly, because clicking "json" on the home page found no link.) |
-| lean | Claude + Kadam browse | Hacker News | yes | 2 | 3,483 | 104 | 0 | $0.0066 | 10.1 | 3.7 | 2.9 | The newest story on Hacker News' "new" page is "Qwen4-35B-A3B". |
-| lean | Claude + Kadam browse | Hacker News | yes | 2 | 3,475 | 115 | 0 | $0.0055 | 8.6 | 4.4 | 0.9 | The newest story on Hacker News' "new" page is "Qwen4-35B-A3B", posted 2 minutes ago. |
-| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,726 | 96 | 0 | $0.0075 | 8.4 | 1.6 | 4.0 | The nodejs/node Issues tab shows 642 open issues. |
-| lean | Claude + Kadam browse | GitHub | yes | 2 | 3,297 | 102 | 0 | $0.0047 | 8.8 | 3.3 | 2.8 | The nodejs/node Issues tab shows 642 open issues. |
-| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,930 | 103 | 0 | $0.0084 | 7.4 | 2.3 | 2.3 | "Tipping the Velvet" costs £53.74. |
-| lean | Claude + Kadam browse | Books to Scrape | yes | 2 | 3,922 | 103 | 0 | $0.0072 | 6.9 | 2.5 | 1.7 | "Tipping the Velvet" costs £53.74. |
-| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,822 | 190 | 0 | $0.0088 | 8.0 | 2.8 | 2.7 | 1 item is left. After I marked "buy milk" as done, the page showed "1 item left" for "walk the dog". |
-| lean | Claude + Kadam browse | TodoMVC | yes | 2 | 3,787 | 176 | 0 | $0.0072 | 7.1 | 2.0 | 2.6 | 1 item is left. I added both todos and marked "buy milk" as done, and the page shows "1 item left". |
-| lean | Claude + Kadam browse | Late text | yes | 2 | 3,398 | 115 | 0 | $0.0064 | 11.5 | 1.9 | 6.9 | The text "Hello World!" appears. |
-| lean | Claude + Kadam browse | Late text | yes | 2 | 3,400 | 127 | 0 | $0.0053 | 14.0 | 2.4 | 8.8 | The text "Hello World!" appears after you press Start and the loading finishes. |
-| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,492 | 225 | 0 | $0.0088 | 7.5 | 3.4 | 1.8 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
-| lean | Claude + Kadam browse | Contact form | yes | 3 | 5,489 | 225 | 0 | $0.0074 | 8.9 | 4.7 | 1.5 | After sending, the page says "Thanks, Ada Lovelace. We got your message." |
-| lean | Claude + Kadam browse | Signup | yes | 5 | 10,848 | 423 | 0 | $0.0138 | 12.4 | 6.6 | 3.1 | The page says: "Welcome, Ada Lovelace! Your account is ready." |
-| lean | Claude + Kadam browse | Signup | yes | 5 | 10,859 | 423 | 0 | $0.0139 | 13.2 | 6.9 | 3.1 | The page ends with "Welcome, Ada Lovelace! Your account is ready." |
-| lean | Claude + Kadam browse | File upload | yes | 2 | 3,592 | 171 | 0 | $0.0075 | 11.0 | 3.4 | 5.2 | The page shows the file name **cv.txt** under "File Uploaded!". |
-| lean | Claude + Kadam browse | File upload | yes | 2 | 3,583 | 170 | 0 | $0.0075 | 13.5 | 4.4 | 6.2 | The page shows the file name **cv.txt** under "File Uploaded!". |
 | default | Claude + Playwright MCP | (just say OK) | yes | 1 | 10,763 | 5 | 0 | $0.0121 | 3.9 | 1.0 |  | OK. |
 | default | Claude + Playwright MCP | Wikipedia | yes | 3 | 40,499 | 187 | 0 | $0.0475 | 9.8 | 3.5 |  | Grace Hopper retired from the US Navy for the last time in 1986. Wikipedia gives the date as August 14, 1986. |
 | default | Claude + Playwright MCP | Wikipedia | yes | 3 | 29,504 | 183 | 0 | $0.0466 | 10.9 | 3.3 |  | Grace Hopper retired from the US Navy for the last time in 1986 (on August 14), according to her English Wikipedia article. |

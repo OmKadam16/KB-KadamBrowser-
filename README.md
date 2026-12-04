@@ -16,9 +16,9 @@ a four-page quote form with errors to fix, sign up and log in, search and pay
 with a test card, a ticket app with a modal and suggestion boxes), three runs
 each with real Claude and the server checking what was sent: 15 of 15 right
 for browse and for Playwright's MCP. With the same short system prompt, browse
-used **6.2× fewer tokens and 2.9× fewer dollars**, 19 s a task against 24, and
-8 turns against 17; its tokens varied 11% from run to run on average, against
-20%. With Claude Code's own system prompt, 4.2× fewer tokens and 2.3× fewer
+used **6.9× fewer tokens and 3.1× fewer dollars**, 19 s a task against 24, and
+7.5 turns against 17; its tokens varied 6% from run to run on average, against
+20%. With Claude Code's own system prompt, 4.3× fewer tokens and 2.3× fewer
 dollars. Details in [bench/CLAUDE-AB.md](bench/CLAUDE-AB.md).
 
 With real Claude on ten tasks (seven sites and three forms, the forms checked

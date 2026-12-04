@@ -97,3 +97,13 @@ test("live text: a template with its numbers taken out is left out", async () =>
 test("a thing that shares its name says its row", () => {
   assert.equal(token("c2", { n: "Toggle", r: "buy milk", s: "checked" }), `c2 "Toggle" in "buy milk" [checked]`);
 });
+
+test("a link inside new text is named with its handle, also when it kept its handle from before", () => {
+  const thing = (n) => ({ n });
+  const before = snap({ things: { l5: thing("Log in") }, blocks: ["Already have an account? Log in"] });
+  const after = snap({ things: { l5: thing("Log in") }, blocks: ["Your account is ready. Log in to start.", "Log in"], inside: { "Your account is ready. Log in to start.": ["l5"] } });
+  assert.ok(describeChange(before, after).includes('new text: "Your account is ready. Log in [l5] to start."'));
+  const fresh = snap({ things: { l5: thing("Log in"), l6: thing("Help") }, blocks: ["Read this first"], inside: { "Read this first": ["l6", "l5"] } });
+  // l6 appeared (it is listed there already); l5's words are not in the block, so they are said with the handle.
+  assert.ok(describeChange(before, fresh).includes("new text: \"Read this first [l5 'Log in']\""));
+});

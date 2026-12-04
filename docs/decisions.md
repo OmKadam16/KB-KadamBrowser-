@@ -493,3 +493,10 @@ page's "Log in" link keeps its handle from the page before, so it is not in
 what appeared and Claude spends a `find` and a `read`. Next fix: links and
 buttons inside new text are named with it (`new text: "Your account is
 ready. Log in [l5] to start."`).
+
+**Round 4a (2026-12-03).** The next fix is built: links and buttons inside
+new text are named with their handles (at most three a block), and `open` of
+an address the server answers with 400 or more says so, adding that this site
+has no such address when it is a 404 on the same site. Rerun on Sonnet 5.5:
+30/30 flows right; lean spread 6% (was 11%), checkout 7% (was 23%), sign-up
+0% (was 18%). Numbers and cautions in `bench/notes.md`.
