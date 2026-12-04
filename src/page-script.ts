@@ -840,8 +840,15 @@ K.observe = (state) => {
   const out = {};
   const times = new Map();
   for (const thing of things) times.set(thing.name, (times.get(thing.name) || 0) + 1);
+  const forms = new Map();
   for (const thing of things) {
     const entry = { n: thing.name };
+    // The form a field or button is in: when a form's fields are swapped, its buttons are said too (D-64).
+    const form = /^[bfscr]$/.test(thing.kind) ? thing.el.form || thing.el.closest("form") : null;
+    if (form) {
+      if (!forms.has(form)) forms.set(form, (K.scope || "") + (forms.size + 1));
+      entry.m = forms.get(form);
+    }
     // Several things say the same (two "Toggle Todo" boxes): the words of each one's row tell them apart.
     const repeats = times.get(thing.name);
     // A lone checkbox or button in a list row ("Toggle Todo", "Delete") says its row too: the next row will share its name.

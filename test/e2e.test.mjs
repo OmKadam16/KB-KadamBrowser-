@@ -243,3 +243,14 @@ test("repetitive work: load more until a book is there; archive a row by its wor
   assert.equal(step.failed, false, step.said);
   assert.equal(last("archive").fields.id, 4);
 });
+
+test("a form swapped in place names its buttons too, old handles and all", { skip }, async () => {
+  await run(`open ${site.origin}/quote.html`);
+  let step = await run('type "Full name" "Ada Lovelace"; type "Email address" "ada@example.com"; type "Date of birth" "10/12/1985"; click "Continue"');
+  assert.match(step.said, /appeared: .*"Registration number".* b\d+ "Continue"/);
+  step = await run('type "Registration number" "KD19 XYZ"; select "Make" "Toyota"; type "Year it was made" "2019"; type "Miles you drive a year" "12500"; click "Continue"');
+  assert.match(step.said, /appeared: c\d+ "Comprehensive".* b\d+ "Back" b\d+ "Continue"|appeared: c\d+ "Comprehensive".* b\d+ "Continue" b\d+ "Back"/);
+  // A field that only shows up, or a value that changes, adds no buttons.
+  step = await run('type "Cover start date" "01/01/2027"');
+  assert.doesNotMatch(step.said, /Continue/);
+});
