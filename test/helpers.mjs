@@ -77,7 +77,7 @@ export async function serveFixtures() {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address();
   // reset: the apps forget their accounts, bookings and quotes (each benchmark run starts the same).
-  return { origin: `http://127.0.0.1:${port}`, received, reset: () => { state = appState(); }, stop: () => new Promise((done) => server.close(done)) };
+  return { origin: `http://127.0.0.1:${port}`, received, reset: () => { state = appState(); }, stop: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
 }
 
 export function tempProfile() {

@@ -5,8 +5,9 @@
 
 import { AttachedChrome, BrowseChrome, type Target } from "./chrome.js";
 import { type PageLink } from "./cdp.js";
-import { CAPTCHA, changedTemplates, describeChange, isNewPage, normalizeUrl, quote, splitSteps, splitWords, token, type Snapshot, type Word } from "./describe.js";
+import { CAPTCHA, changedTemplates, describeChange, isNewPage, normalizeUrl, quote, splitSteps, splitWords, template, token, type Snapshot, type Word } from "./describe.js";
 import { PAGE_SCRIPT } from "./page-script.js";
+import { hasReturn, isPlan, parsePlan, runPlan, type PlanHost, type Row, type Target as ClickTarget } from "./plan.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, resolve as resolvePath, sep } from "node:path";
@@ -29,6 +30,8 @@ export interface SessionOptions {
   readonly maxLines?: number;
   /** D-61: type test passwords and test cards, only on pages of a local development host (isTestSite). Off by default. */
   readonly testSites?: boolean;
+  /** D-63: read if, repeat, for each row, remember and return in the steps. Off by default. */
+  readonly blocks?: boolean;
 }
 
 /** D-61: localhost, 127.0.0.1, [::1], *.localhost or *.test over http(s), by the exact host of the address. */
@@ -54,6 +57,9 @@ const MODIFIERS: Readonly<Record<string, number>> = { alt: 1, option: 1, control
 
 /** A step that did not do what was asked: the steps after it are not run. */
 const FAILED = /^(cannot |nothing here |will not |several things |no option |unknown step|[a-z]\d+ is not on this page|(click|hover|type|select|press|find|scroll|wait|open|read|look|tab|close|drag|upload|resize|check|uncheck)( at)? needs |there is no (page|tab)|wait takes|failed: |"[^"]*" is still on the page)/;
+
+/** The page as a call's steps follow it. */
+interface Running { current: Snapshot; moved: boolean }
 
 interface Frame { readonly session: string; readonly id: string; url: string }
 interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -90,6 +96,9 @@ interface StepResult {
 const QUIET_MS = 300;
 /** A step with more steps after it in the same call: its answer is not the last word, so a shorter quiet will do. */
 const QUIET_BETWEEN_MS = 150;
+
+/** The line that says which step an answer is of; an open step's answer says where it is. */
+const echo = (step: string): string[] => (/^open\b/i.test(step) ? [] : [`> ${step.length > 60 ? step.slice(0, 57) + "..." : step}`]);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -518,49 +527,15 @@ export class BrowseSession {
     const steps = splitSteps(text);
     const images: Picture[] = [];
     if (steps.length === 0) return { lines: ["no steps; for example: open example.com; click b3; type f1 \"words\"; press Enter"], failed: true, images };
+    if (this.#options.blocks === true && isPlan(text)) return this.#plan(text, images);
     const lines: string[] = [...this.#intro()];
-    this.#appeared = [];
-    const start = await this.#snapshot();
-    this.#known = new Set(Object.keys(this.#last?.things ?? {}));
-    let current = start;
+    const run = await this.#begin();
     let failed = false;
-    let moved = false;
     for (const [index, step] of steps.entries()) {
       // The step is said before its answer when there are several (an open step's answer says where it is).
-      if (steps.length > 1 && !/^open\b/i.test(step)) lines.push(`> ${step.length > 60 ? step.slice(0, 57) + "..." : step}`);
-      this.#between = index < steps.length - 1;
-      const earlier = index === 0 ? this.#last : current;
-      if (earlier !== null) {
-        // Changes the page made by itself since the last step are said apart, not as this step's,
-        // and text that changes by itself (a clock, a counter) is left out from then on.
-        const fresh = index === 0 ? current : await this.#snapshot();
-        if (!isNewPage(earlier, fresh)) {
-          const meanwhile = describeChange(earlier, fresh, this.#live);
-          for (const changed of changedTemplates(earlier, fresh)) this.#live.add(changed);
-          if (meanwhile[0] !== "nothing changed") lines.push(`(changed since the last step: ${meanwhile.slice(0, 2).join("; ")}${meanwhile.length > 2 ? "; …" : ""})`);
-        }
-        current = fresh;
-      }
-      let said: string[];
-      let after: Snapshot;
-      if (/^(open|new tab)\b/i.test(step)) this.#known = new Set();
-      this.#now = current;
-      try {
-        const result = await this.#step(step, current);
-        said = result.lines;
-        after = result.after ?? current;
-        if (result.moved) moved = true;
-        // Reading, finding or looking at the new page answers instead of its outline.
-        if (result.shown) moved = false;
-        if (result.image !== undefined) images.push(result.image);
-      } catch (error) {
-        said = [`failed: ${error instanceof Error ? error.message : String(error)}`];
-        after = current;
-      }
+      if (steps.length > 1) lines.push(...echo(step));
+      const said = await this.#one(step, run, index === 0, index === steps.length - 1, images);
       lines.push(...said);
-      // What this step made appear, for a read later in the same call.
-      this.#appeared = isNewPage(current, after) ? [] : Object.keys(after.things).filter((handle) => current.things[handle] === undefined);
-      current = after;
       if (said.some((line) => FAILED.test(line))) {
         failed = true;
         if (index < steps.length - 1) lines.push(`(stopped: ${steps.length - index - 1} later ${steps.length - index - 1 === 1 ? "step was" : "steps were"} not run)`);
@@ -569,15 +544,135 @@ export class BrowseSession {
       if (afterStep !== undefined) await afterStep(step);
     }
     this.#between = false;
-    if (moved && !failed) {
-      const outline = await this.#outline();
-      // "now at URL" already said where; the outline's own first line would say it again.
-      const at = [...lines].reverse().find((line) => line.startsWith("now at "));
-      const url = /^page .* (\S+)$/.exec(outline[0] ?? "")?.[1];
-      lines.push(...(at !== undefined && url !== undefined && at.includes(url) ? outline.slice(1) : outline));
-    }
-    this.#last = current;
+    if (run.moved && !failed) lines.push(...(await this.#arrived(lines)));
+    this.#last = run.current;
     return { lines: lines.map((line) => this.mask(line)), failed, images };
+  }
+
+  async #begin(): Promise<Running> {
+    this.#appeared = [];
+    const run: Running = { current: await this.#snapshot(), moved: false };
+    this.#known = new Set(Object.keys(this.#last?.things ?? {}));
+    return run;
+  }
+
+  /** The outline of a page the steps reached, to follow their answers. */
+  async #arrived(lines: readonly string[]): Promise<string[]> {
+    const outline = await this.#outline();
+    // "now at URL" already said where; the outline's own first line would say it again.
+    const at = [...lines].reverse().find((line) => line.startsWith("now at "));
+    const url = /^page .* (\S+)$/.exec(outline[0] ?? "")?.[1];
+    return at !== undefined && url !== undefined && at.includes(url) ? outline.slice(1) : outline;
+  }
+
+  /** One step of a call: what to answer for it; `run` follows the page. */
+  async #one(step: string, run: Running, first: boolean, last: boolean, images: Picture[]): Promise<string[]> {
+    const lines: string[] = [];
+    this.#between = !last;
+    const earlier = first ? this.#last : run.current;
+    if (earlier !== null) {
+      // Changes the page made by itself since the last step are said apart, not as this step's,
+      // and text that changes by itself (a clock, a counter) is left out from then on.
+      const fresh = first ? run.current : await this.#snapshot();
+      if (!isNewPage(earlier, fresh)) {
+        const meanwhile = describeChange(earlier, fresh, this.#live);
+        for (const changed of changedTemplates(earlier, fresh)) this.#live.add(changed);
+        if (meanwhile[0] !== "nothing changed") lines.push(`(changed since the last step: ${meanwhile.slice(0, 2).join("; ")}${meanwhile.length > 2 ? "; …" : ""})`);
+      }
+      run.current = fresh;
+    }
+    const current = run.current;
+    let said: string[];
+    let after: Snapshot;
+    if (/^(open|new tab)\b/i.test(step)) this.#known = new Set();
+    this.#now = current;
+    try {
+      const result = await this.#step(step, current);
+      said = result.lines;
+      after = result.after ?? current;
+      if (result.moved) run.moved = true;
+      // Reading, finding or looking at the new page answers instead of its outline.
+      if (result.shown) run.moved = false;
+      if (result.image !== undefined) images.push(result.image);
+    } catch (error) {
+      said = [`failed: ${error instanceof Error ? error.message : String(error)}`];
+      after = current;
+    }
+    lines.push(...said);
+    // What this step made appear, for a read later in the same call.
+    this.#appeared = isNewPage(current, after) ? [] : Object.keys(after.things).filter((handle) => current.things[handle] === undefined);
+    run.current = after;
+    return lines;
+  }
+
+  /** D-63: a call with blocks, run here; every step's rules hold, and more for clicks. */
+  async #plan(text: string, images: Picture[]): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
+    const plan = parsePlan(text);
+    if (!Array.isArray(plan)) return { lines: [plan.error], failed: true, images };
+    const intro = this.#intro();
+    const run = await this.#begin();
+    let first = true;
+    const state = (): string => JSON.stringify(this.#state);
+    const here = (): Promise<string> => this.#call<string>("location.href");
+    const host: PlanHost = {
+      step: async (line, last, guard) => {
+        this.#guard = guard;
+        try {
+          const said = await this.#one(line, run, first, last, images);
+          first = false;
+          const failed = said.find((one) => FAILED.test(one)) ?? null;
+          return { lines: [...echo(line), ...said], failed, captcha: run.current.captcha, url: await here() };
+        } finally {
+          this.#guard = null;
+        }
+      },
+      url: here,
+      says: (words) => this.#call<boolean>(`K.says(${JSON.stringify(words)})`),
+      match: async (words) => {
+        const handles = await this.#call<string[]>(`K.match(${state()}, ${JSON.stringify(words)}, false)`);
+        const now = await this.#snapshot();
+        return handles.flatMap((handle) => {
+          const thing = now.things[handle];
+          return thing === undefined ? [] : [{ handle, name: thing.n, value: thing.v ?? "", states: thing.s ?? "" }];
+        });
+      },
+      line: (words) => this.#call<string | null>(`K.line(${JSON.stringify(words)})`),
+      rows: (words) => this.#call<Row[]>(`K.holdRows(${JSON.stringify(words)})`),
+      row: async (index, row, name) => {
+        const found = await this.#call<{ text: string; things: { handle: string; name: string }[]; state: HandleState | null } | null>(`K.heldRow(${state()}, ${index}, ${JSON.stringify(row)}, ${JSON.stringify(name)})`);
+        if (found === null) return null;
+        if (found.state !== null) this.#state = found.state;
+        if (found.things.length > 0) {
+          // The plan named these by their words, inside this row: their handles are not guesses.
+          for (const thing of found.things) this.#known.add(thing.handle);
+          run.current = await this.#snapshot();
+        }
+        return found;
+      },
+      signature: async () => {
+        const now = await this.#snapshot();
+        return JSON.stringify([now.url, now.blocks.filter((block) => !this.#live.has(template(block))), now.things, now.y]);
+      },
+      look: () => this.#outline(),
+      mask: (line) => this.mask(line),
+    };
+    const result = await runPlan(plan, host);
+    this.#between = false;
+    const lines = [...intro, ...result.lines];
+    // A plan that answers step by step ends like any call; one that returns says only that.
+    if (!result.failed && run.moved && !hasReturn(plan)) lines.push(...(await this.#arrived(lines)).map((line) => this.mask(line)));
+    this.#last = await this.#snapshot();
+    return { lines, failed: result.failed, images };
+  }
+
+  /** D-63: asked before a step of a plan clicks something or presses Enter; says why not. */
+  #guard: ((click: ClickTarget) => string | null) | null = null;
+
+  /** The plan's answer for a click on this handle, by the thing's name as it is now. */
+  async #refused(handle: string): Promise<string | null> {
+    if (this.#guard === null) return null;
+    const thing = this.#now?.things[handle] ?? (await this.#snapshot()).things[handle];
+    return this.#guard({ handle, name: thing?.n ?? "" });
   }
 
   /** Handles the last step of this call made appear (read then reads the part around them). */
@@ -837,6 +932,8 @@ export class BrowseSession {
         if (words[1]?.text === "at" && !words[1].quoted) {
           const [x, y] = words.slice(2).map((word) => word.text).join(" ").split(/[\s,]+/).map(Number);
           if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y)) return { lines: [`${verb} at needs two numbers from the last look: ${verb} at 320 200`] };
+          const refused = verb === "click" ? this.#guard?.({ handle: null, name: "" }) : null;
+          if (refused) return { lines: [refused] };
           await this.#mouse({ x: x / this.#lookScale, y: y / this.#lookScale }, verb === "click");
           if (verb === "hover") wait = 1500;
           break;
@@ -848,7 +945,10 @@ export class BrowseSession {
           const letter = /box|toggle|radio/.test(kind) ? "c" : kind === "button" ? "b" : kind === "link" ? "l" : "f";
           const found = await this.#call<string[]>(`K.byRow(${JSON.stringify(this.#state)}, ${JSON.stringify(letter)}, ${JSON.stringify(row.text)})`);
           if (found.length !== 1) return { lines: [found.length === 0 ? `nothing here is a ${kind} in a row that says ${quote(row.text)}; outline shows what is` : `several things are a ${kind} in a row that says ${quote(row.text)}: ${found.slice(0, 6).join(", ")}; use a handle`] };
-          const at = await this.#point(found[0]!.split(" ")[0]!, verb);
+          const picked = found[0]!.split(" ")[0]!;
+          const refused = verb === "click" ? await this.#refused(picked) : null;
+          if (refused !== null) return { lines: [refused] };
+          const at = await this.#point(picked, verb);
           if (typeof at === "string") return { lines: [at] };
           await this.#mouse(at, verb === "click", how);
           if (verb === "hover") wait = 1500;
@@ -860,7 +960,8 @@ export class BrowseSession {
         if (typeof handle !== "string") return { lines: [handle.error] };
         if (handle === words[1]?.text) target = handle;
         acted = handle;
-        acted = handle;
+        const refused = verb === "click" ? await this.#refused(handle) : null;
+        if (refused !== null) return { lines: [refused] };
         let at = await this.#point(handle, verb);
         if (typeof at === "string") return { lines: [at] };
         if (afterHover && verb === "click") {
@@ -909,6 +1010,11 @@ export class BrowseSession {
       case "press": {
         const key = words[1]?.text;
         if (key === undefined) return { lines: ["press needs a key: press Enter"] };
+        // In a plan, Enter or Space may press a button or send a form nobody named.
+        if (this.#guard !== null && /(^|\+)(enter|return|space)$/i.test(key) && !(await this.#call<boolean>("K.inSearch()"))) {
+          const refused = this.#guard({ handle: null, name: `press ${key}` });
+          if (refused !== null) return { lines: [refused] };
+        }
         const problem = await this.#key(key);
         if (problem !== null) return { lines: [`cannot press: ${problem}`] };
         break;
@@ -923,7 +1029,9 @@ export class BrowseSession {
         const chosen = (await this.#callFor<string>(handle, `K.choose(${JSON.stringify(handle)}, ${JSON.stringify(wanted)})`, (value) => value === "gone")).value;
         if (chosen === "gone") return { lines: [`${handle} is not on this page; outline shows what is`] };
         if (chosen === "custom") {
-          // Not a native select: open it, then click the option.
+          // Not a native select: open it, then click the option. Both are clicks, so a plan is asked.
+          const closed = await this.#refused(handle);
+          if (closed !== null) return { lines: [closed] };
           const at = await this.#point(handle, "select");
           if (typeof at === "string") return { lines: [at] };
           await this.#mouse(at, true);
@@ -931,6 +1039,9 @@ export class BrowseSession {
           const options = await this.#call<string[]>(`K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(wanted)}, false)`);
           const option = options.find((candidate) => /^[om]/.test(candidate)) ?? options.find((candidate) => candidate !== handle);
           if (option === undefined) return { lines: [`no option ${quote(wanted)} appeared after opening ${handle}`], after: await this.#snapshot() };
+          this.#now = await this.#snapshot();
+          const barred = await this.#refused(option);
+          if (barred !== null) return { lines: [barred], after: this.#now };
           const spot = await this.#point(option, "select");
           if (typeof spot === "string") return { lines: [spot] };
           await this.#mouse(spot, true);
@@ -1026,12 +1137,16 @@ export class BrowseSession {
         if (state === "gone") return { lines: [`${handle} is not on this page; outline shows what is`] };
         if (typeof state === "string") return { lines: [`cannot ${verb} ${handle}: it is ${state}`] };
         if (state === (verb === "check")) return { lines: [`${handle} is already ${verb === "check" ? "checked" : "unchecked"}`], after: before };
+        const refused = await this.#refused(handle);
+        if (refused !== null) return { lines: [refused] };
         const at = await this.#point(handle, verb);
         if (typeof at === "string") return { lines: [at] };
         await this.#mouse(at, true);
         break;
       }
       case "drag": {
+        const barred = this.#guard?.({ handle: null, name: "drag" });
+        if (barred) return { lines: [barred] };
         // drag b3 to b7, drag "Card" to "Done"
         const split = words.findIndex((word, at) => at > 1 && !word.quoted && word.text.toLowerCase() === "to");
         if (split === -1 || words[split + 1] === undefined) return { lines: ['drag needs two things: drag b3 to b7, or drag "Card" to "Done"'] };

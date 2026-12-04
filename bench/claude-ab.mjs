@@ -83,6 +83,11 @@ const TASKS = [
     check: (answer, got) => got.some((one) => one.app === "shop" && one.items.length === 1 && one.items[0].id === 3 && one.items[0].quantity === 2 && one.total === "58.00" && answer.includes(one.number)) },
   { name: "Helpdesk ticket", e2e: true, prompt: ({ origin }) => `On ${origin}/tickets.html create a ticket titled "Printer on floor 3 is jammed" with priority High, assigned to Grace Hopper, with the label hardware. What number does the page give the new ticket?`,
     check: (answer, got) => got.some((one) => one.app === "tickets" && one.fields.title === "Printer on floor 3 is jammed" && one.fields.priority === "High" && one.fields.assignee === "Grace Hopper" && one.fields.labels.includes("hardware") && answer.includes(String(one.id))) },
+  // D-63: repeated work. Nothing here commits to a purchase or a message.
+  { name: "Load more", e2e: true, prompt: ({ origin }) => `On ${origin}/catalog.html find the book "The Quiet Orchard" (more books load with a button) and add it to the wishlist. What is its price?`,
+    check: (answer, got) => got.filter((one) => one.app === "wish").length === 1 && got.some((one) => one.app === "wish" && one.fields.title === "The Quiet Orchard") && answer.includes("11.50") },
+  { name: "Archive done", e2e: true, prompt: ({ origin }) => `On ${origin}/inbox.html archive every task whose status is Done and leave the others. How many tasks did you archive?`,
+    check: (answer, got) => got.filter((one) => one.app === "archive").map((one) => one.fields.id).sort((a, b) => a - b).join() === "1,4,6,8,10,12" && /\b(6|six)\b/i.test(answer) },
 ].filter((task) => SUITE === "all" || (SUITE === "e2e") === !!task.e2e).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
 const score = (task, answer, got) => typeof task.check === "function" ? task.check(answer, got) : task.check.test(answer) && (task.sent === undefined || task.sent(got));
 

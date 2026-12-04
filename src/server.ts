@@ -26,14 +26,21 @@ export const TOOLS = [
 ];
 
 
+/** D-63: said only when the blocks are on (--blocks), so it costs nothing otherwise. */
+export const BLOCKS_SENTENCE = 'Whole task at once: if says "x"; …; otherwise; …; end. repeat until says "x"; …; end. for each row "x"; click "y" in this row; end. return text "x".';
+
+export const toolsFor = (blocks: boolean): typeof TOOLS => (blocks ? TOOLS.map((tool) => ({ ...tool, description: `${tool.description} ${BLOCKS_SENTENCE}` })) : TOOLS);
+
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 type Result = { content: Content[]; isError?: boolean };
 
 export class BrowseServer {
   readonly #session: BrowseSession;
+  readonly #tools: typeof TOOLS;
 
   constructor(options: SessionOptions) {
     this.#session = new BrowseSession(options);
+    this.#tools = toolsFor(options.blocks === true);
   }
 
   /** Starts the browser in the background, before the first call needs it. */
@@ -72,7 +79,7 @@ export class BrowseServer {
       case "ping":
         return reply({});
       case "tools/list":
-        return reply({ tools: TOOLS });
+        return reply({ tools: this.#tools });
       case "tools/call": {
         const name = String(message.params?.name ?? "");
         const args = (message.params?.arguments ?? {}) as Record<string, unknown>;

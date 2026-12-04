@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bookshelf</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #ddd; }
+  .price { font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+<h1>Bookshelf</h1>
+<p>New arrivals first. Your wishlist: <span id="count">0</span> books.</p>
+<ul id="books"></ul>
+<button type="button" id="more">Load more</button>
+<p role="status" id="said"></p>
+</main>
+<script>
+const TITLES = ["The Salt Road", "A Field of Lamps", "Winter Ledger", "North of Evening", "The Paper Harbour", "Slow Thunder", "Letters to a Cartographer", "The Glass Beekeeper", "Nine Small Fires", "The Understudy", "Copper Sky", "A Map of Rain", "The Last Tram", "Hollow Orchard", "River Arithmetic", "The Night Gardener", "Ash and Almanac", "Borrowed Weather", "The Lighthouse Clerk", "Seventeen Doors", "Marigold Station", "A Quiet Engine", "The Quiet Orchard", "Stone Postcards", "The Far Allotment", "Blue Hour Atlas", "The Kite Maker", "Lantern Year", "The Spare Room", "Tidewater Notes"];
+const books = document.getElementById("books");
+const more = document.getElementById("more");
+let shown = 0;
+let wished = 0;
+function add() {
+  for (const [offset, title] of TITLES.slice(shown, shown + 5).entries()) {
+    const id = shown + offset + 1;
+    const price = (6 + (id * 7) % 13 + 0.5).toFixed(2);
+    const row = document.createElement("li");
+    row.innerHTML = `<span>${title} <span class="price">£${price}</span></span> <button type="button">Add to wishlist</button>`;
+    row.querySelector("button").addEventListener("click", async (event) => {
+      await fetch("/api/wish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, title }) });
+      event.target.disabled = true;
+      document.getElementById("count").textContent = ++wished;
+      document.getElementById("said").textContent = `${title} is on your wishlist.`;
+    });
+    books.append(row);
+  }
+  shown += 5;
+  more.hidden = shown >= TITLES.length;
+}
+more.addEventListener("click", async () => { more.disabled = true; more.textContent = "Loading…"; await fetch("/api/books"); add(); more.disabled = false; more.textContent = "Load more"; });
+add();
+</script>
+</body>
+</html>

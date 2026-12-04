@@ -503,7 +503,50 @@ has no such address when it is a 404 on the same site. Rerun on Sonnet 5.5:
 
 ### D-63 — Code mode for browse: a plan with logic, run without the model
 
-**Status.** Draft, 2026-12-03. Not approved; nothing built.
+**Status.** Approved in stages by the user on 2026-12-03 (relayed from the
+main session's question card). Stage 0 measured and stopped (below). The
+user then chose to build the control blocks anyway, since stage 0 had tested
+only a sentence. Built and measured on 2026-12-03/04: **they did not beat
+main, so they stay off by default** (`--blocks`).
+
+**Decided on the open questions.** A plan stops before every click that
+commits to something (buy, pay, book, submit, delete, send, and anything that
+may be one: when in doubt it counts) unless that exact button is named in the
+plan.
+
+**Stop rule, written before measuring.** A stage goes on only if, against the
+stage before and in the lean prompt, e2e mean tokens a run or mean turns fall
+by at least 5%; the default prompt does not rise by more than 5%; no fewer
+runs are right; mean spread is at most 2 points higher; and the web tasks use
+at most 3% more tokens. Otherwise work stops and is reported.
+
+**Stage 0 result: stopped here (2026-12-03).** The sentence "Put the whole
+task in one call, later pages too; a wrong step stops and says why." did not
+pass: lean e2e tokens a run rose 4% (19,193 → 19,953) and turns did not fall
+(7.17 → 7.23); default tokens rose 4%. Every run was right on both. The
+sentence is not kept. Numbers in `bench/notes.md`.
+
+**Blocks result: off by default (2026-12-04).** All forms below were built
+(`src/plan.ts`), without the stage 0 sentence, and compared with main: lean
+e2e tokens a run rose 3% (19,193 → 19,812), turns did not fall (7.17 →
+7.14), mean spread went from 8% to 12%, and the web tasks used 5% more
+tokens. Every run was right. The reason is plain: **Claude used a block in 1
+of the 100 runs**. What changed is the fixed cost of the added sentence,
+about 78 tokens a request. The code stays behind `--blocks`, where it costs
+nothing; whether to keep it there or remove it is the user's call.
+
+**Built differently from the draft below.**
+- The agreed commit rule is stricter than the draft's word list: inside a
+  plan every click needs the button's exact name, written in the plan, unless
+  it plainly commits to nothing (a checkbox or radio, field, select, slider,
+  or a link or tab whose name has no commit word). The word list now only
+  decides which named buttons also happen once for each written line.
+- Enter and Space are refused inside a plan outside a search box, and `click
+  at x y` and `drag` are refused: none can name a button. The clicks that
+  `check` and a made-up `select` make follow the same rule.
+- The sentence in the tool description is: "Whole task at once: if says "x";
+  …; otherwise; …; end. repeat until says "x"; …; end. for each row "x";
+  click "y" in this row; end. return text "x"."
 
 **Problem.** Each browse call is a model round trip. In round 4a's end-to-end
 runs (Sonnet 5.5) a task took 7.5 turns (lean prompt) and 6.5 browse calls;

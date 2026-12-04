@@ -232,3 +232,14 @@ test("an opened address the site does not have is said plainly", { skip }, async
   assert.match(page, /no page at .*nowhere: it answered 404/);
   assert.doesNotMatch((await run(`open ${site.origin}/shop.html`)).said, /no page at/);
 });
+
+test("repetitive work: load more until a book is there; archive a row by its words", { skip }, async () => {
+  await run(`open ${site.origin}/catalog.html`);
+  let step = await run('click "Load more"; click "Load more"; click "Load more"; click "Load more"; wait for "The Quiet Orchard"; click "Add to wishlist" in "The Quiet Orchard"');
+  assert.equal(step.failed, false, step.said);
+  assert.equal(last("wish").fields.title, "The Quiet Orchard");
+  await run(`open ${site.origin}/inbox.html`);
+  step = await run('click "Archive" in "Renew the domain"');
+  assert.equal(step.failed, false, step.said);
+  assert.equal(last("archive").fields.id, 4);
+});
