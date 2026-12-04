@@ -301,35 +301,17 @@ comparable: main's runs shared the machine with a second benchmark.
 never answered, on a loaded machine); the file passed three times alone and
 the next full run passed.
 
-## Hand-over: stopped on 2026-12-04, 00:35 (the user's call; resume in the morning)
+## Checks after the blocks, and the test hang (2026-12-04)
 
-Branch `round4b`, committed locally, not pushed, no pull request yet.
+`npm run check`: 87/87 in 4 minutes. `npm run bench`: 14/14, 5,232 tokens
+(round 4a 5,260).
 
-**Done:** stage 0 and the blocks, built and measured (above).
-
-**Not verified:** the last changes came after the 87/87 run: the click rule
-for `check`, a made-up `select` and `drag` (`test/plan.test.mjs` passed,
-8/8), and the test setup below. `npm run check` and `npm run bench` have not
-finished since.
-
-**The hang:** two full `npm run check` runs hung for over 10 minutes with the
-test files side by side (the last with e2e, parity and session still open;
+Two full `npm run check` runs hung for over 10 minutes the night before, with
+the test files side by side (the last with e2e, parity and session still open;
 every e2e test had passed). `npm test` now runs one file at a time
 (`--test-concurrency=1`, 180 s a test, `--test-force-exit`), and the fixture
-server closes its connections on stop (a likely cause, not proven). The
-serial run was stopped after about a minute: 30 passed, none failed.
-
-**Next:**
-1. `npm run check` (Node 22; this machine's default `node` is 20, which has no
-   WebSocket), then `npm run bench` (it rewrites `bench/BROWSE-RESULTS.md`;
-   restore it). If serial passes, say the hang in the pull request.
-2. Open the round4b pull request (both stages). Do not merge.
-3. Round 4c, same branch: take the blocks sentence out of the tool
-   description; add a one-line `hint:` to an answer only on repetition (4 or
-   more rows with the same button; the same click twice in a row). Measure
-   e2e (seven flows), lean and default, 5 reps, against main, and the web
-   tasks lean for the stop rule. Pass: blocks and hint on by default. Fail:
-   remove all the blocks code, keep D-63 as the record.
+server closes its connections on stop. The serial run passed. The cause of the
+hang is likely, not proven.
 
 The raw rows of main, stage 0 and the blocks are outside the repository, in
 the session notes folder (`round4-rows/`, with `stage.mjs` that sums them).
