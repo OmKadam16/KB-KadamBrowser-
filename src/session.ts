@@ -479,17 +479,30 @@ export class BrowseSession {
   /** `browse_open`: loads the page (or, with no URL, outlines the open one). */
   async open(given?: string): Promise<string[]> {
     const page = await this.#ensure();
+    let missing: string[] = [];
     if (given !== undefined && given.trim() !== "") {
       const url = normalizeUrl(given);
       if (url === null) return [`cannot open ${quote(given)}: only http, https and file addresses`];
       const result = await page.send("Page.navigate", { url }, 30000);
       if (typeof result.errorText === "string" && result.errorText !== "") return [`cannot open ${url}: ${result.errorText}`];
+      const from = this.#last?.url ?? "";
       if (!(await this.#settle(12000))) await this.#learnLive();
+      missing = this.#missing({ url, from, request: String(result.loaderId ?? "") });
     }
-    const lines = [...this.#intro(), ...(await this.#outline())];
+    const lines = [...this.#intro(), ...missing, ...(await this.#outline())];
     // What the caller has now seen: handles from here on are not guesses.
     this.#last = await this.#snapshot();
     return [...lines, ...this.#takeNotes()];
+  }
+
+  /** Says plainly when the server had no page for an address opened by name; on the same site it was likely a guess. */
+  #missing(asked: { url: string; from: string; request: string }): string[] {
+    const status = Number(this.#netLog.get(asked.request)?.status);
+    if (!(status >= 400)) return [];
+    const gone = status === 404 || status === 410;
+    let guessed = false;
+    try { guessed = gone && new URL(asked.url).origin === new URL(asked.from).origin && /^http/.test(asked.from); } catch { /* no page before */ }
+    return [`${gone ? "no page at" : "the server refused"} ${asked.url}: it answered ${status}${guessed ? "; this site has no such address, so use its links and buttons (back returns to the page before)" : ""}`];
   }
 
   #takeNotes(): string[] {
@@ -811,6 +824,8 @@ export class BrowseSession {
     const tabsBefore = new Set((await this.#chrome!.tabs()).map((tab) => tab.id));
     let prefix: string[] = [];
     let wait = 4000;
+    /** An address this step opened, to say when the server had no page for it. */
+    let asked: { url: string; from: string; request: string } | null = null;
     /** The thing this step named by its handle: the agent knows its name, so what changed on it is said by handle alone. */
     let target: string | null = null;
     /** The thing this step acted on, however it was named: the focus moving there goes without saying. */
@@ -951,6 +966,8 @@ export class BrowseSession {
         if (url === null) return { lines: [`cannot open ${quote(words[1]?.text ?? "")}: only http, https and file addresses`] };
         const result = await this.#timed("navigate", () => page.send("Page.navigate", { url }, 30000));
         if (typeof result.errorText === "string" && result.errorText !== "") return { lines: [`cannot open ${url}: ${result.errorText}`] };
+        // The server's answer for this page is read after it settles.
+        asked = { url, from: before.url, request: String(result.loaderId ?? "") };
         wait = 12000;
         break;
       }
@@ -1082,6 +1099,7 @@ export class BrowseSession {
         return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading"]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
     }
     if (!(await this.#settle(wait))) await this.#learnLive();
+    if (asked !== null) prefix = [...prefix, ...this.#missing(asked)];
     // A link that opened another tab: go with it.
     const tabs = await this.#chrome!.tabs();
     const fresh = tabs.find((tab) => !tabsBefore.has(tab.id));

@@ -14,10 +14,10 @@ Tokens are estimated with the rule in `bench/run.mjs` (no API key used). The `br
 
 | Task | Done | Calls | Actions | browse | tree | screenshots | less than tree | less than screenshots |
 |---|:-:|---:|---:|---:|---:|---:|---:|---:|
-| Wikipedia: search for Grace Hopper, when she retired | yes | 2 | 3 | 756 | 80,544 | 4,472 | 99% | 83% |
-| MDN: Array.map, its syntax | yes | 1 | 1 | 272 | 12,167 | 1,584 | 98% | 83% |
+| Wikipedia: search for Grace Hopper, when she retired | yes | 2 | 3 | 756 | 79,938 | 4,472 | 99% | 83% |
+| MDN: Array.map, its syntax | yes | 1 | 1 | 272 | 12,175 | 1,584 | 98% | 83% |
 | Python docs: home, library index, json, what sort_keys does | yes | 1 | 3 | 399 | 36,996 | 4,480 | 99% | 91% |
-| Hacker News: the newest story | yes | 2 | 2 | 452 | 21,528 | 2,850 | 98% | 84% |
+| Hacker News: the newest story | yes | 2 | 2 | 448 | 21,594 | 2,850 | 98% | 84% |
 | GitHub: nodejs/node, its issues, how many are open | yes | 3 | 2 | 464 | 36,274 | 2,880 | 99% | 84% |
 | Books to Scrape: a book's price | yes | 1 | 2 | 203 | 6,104 | 2,924 | 97% | 93% |
 | TodoMVC: add two todos, complete one | yes | 1 | 6 | 447 | 1,812 | 8,550 | 75% | 95% |
@@ -26,11 +26,11 @@ Tokens are estimated with the rule in `bench/run.mjs` (no API key used). The `br
 | the-internet: a dropdown and checkboxes | yes | 2 | 4 | 307 | 907 | 5,700 | 66% | 95% |
 | the-internet: a confirm box | yes | 1 | 2 | 168 | 573 | 2,850 | 71% | 94% |
 | the-internet: a rich text editor in a frame | yes | 1 | 1 | 275 | 507 | 1,425 | 46% | 81% |
-| BBC News: a cookie dialog in a frame from another site, then the top story | yes | 2 | 2 | 563 | 17,653 | 2,850 | 97% | 80% |
+| BBC News: a cookie dialog in a frame from another site, then the top story | yes | 2 | 2 | 582 | 17,761 | 2,850 | 97% | 80% |
 | OpenStreetMap (a canvas): look, then click on the map | yes | 2 | 2 | 573 | 2,178 | 2,850 | 74% | 80% |
-| **All** | | 21 | 38 | **5,245** | 220,154 | 54,827 | **98%** (42.0×) | **90%** (10.5×) |
+| **All** | | 21 | 38 | **5,260** | 219,730 | 54,827 | **98%** (41.8×) | **90%** (10.4×) |
 
-Per action on average: browse 138 tokens (its reads and finds included), tree 5,794, screenshots 1,443. Calls: browse 21, the other two at least 38 (one per action).
+Per action on average: browse 138 tokens (its reads and finds included), tree 5,782, screenshots 1,443. Calls: browse 21, the other two at least 38 (one per action).
 
 ## Each call
 
@@ -39,7 +39,7 @@ Per action on average: browse 138 tokens (its reads and finds included), tree 5,
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
 | `open https://en.wikipedia.org/wiki/Main_Page` | 1 | 304 | 13,939 | 1,425 |
-| `type "Search Wikipedia" "Grace Hopper"; press Enter; find "retired"` | 2 | 452 | 66,605 | 3,047 |
+| `type "Search Wikipedia" "Grace Hopper"; press Enter; find "retired"` | 2 | 452 | 65,999 | 3,047 |
 
 <details><summary>What the agent got back</summary>
 
@@ -70,7 +70,7 @@ text "On the retired list from December 31, 1966, to August 1, 1967, and from 19
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map; read Syntax` | 1 | 272 | 12,167 | 1,584 |
+| `open https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map; read Syntax` | 1 | 272 | 12,175 | 1,584 |
 
 <details><summary>What the agent got back</summary>
 
@@ -125,22 +125,22 @@ text "sort_keys (bool) – If True, dictionaries will be outputted sorted by key
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://news.ycombinator.com/` | 1 | 217 | 9,433 | 1,425 |
-| `click "new"` | 1 | 235 | 12,095 | 1,425 |
+| `open https://news.ycombinator.com/` | 1 | 213 | 9,425 | 1,425 |
+| `click "new"` | 1 | 235 | 12,169 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
 ```
 now at https://news.ycombinator.com/ "Hacker News"
 fields: f1 "Search:"
-top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l4 "past" l5 "comments" l15 "1 hour ago" l16 "68 comments" l21 "6 hours ago" +156
-list (30): l12 "I quit big tech to build with AI" l18 "Unmodified 748B DeepSeek-v4.1-Flash on one RTX 4090" l24 "How far behind are open-weight models?" l30 "Rex is now available to everyone" l36 "Post-quantum key exchange in Tailscale v1.106"
+top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l4 "past" l5 "comments" l15 "2 hours ago" l16 "104 comments" l21 "6 hours ago" +161
+list (30): l12 "I quit big tech to build with AI" l18 "Unmodified 748B DeepSeek-v4.1-Flash on one RTX 4090" l24 "How far behind are open-weight models?" l30 "Rex is now available to everyone" l36 "Qwen4-35B-A3B"
 (191 more: find "words" or outline)
 now at https://news.ycombinator.com/newest "New Links | Hacker News"
 fields: f1 "Search:"
-top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l5 "comments" l6 "ask" l203 "1 minute ago" l206 "github.com/shb20tsinghua" l207 "shb20" +131
-list (30): l200 "Test, Reduce, Prove: Validating the Most Complex AI GPU Kernels with RESOLVE" l205 "A general-purpose solver for variational inequalities and game equili…" l211 "Iowa Is FuckED – The Kyle Kulinski Show [video]" l217 "Tumor-freezing procedure may be as effective as surgery for early bre…" l223 "The 'Project of Software' Has Always Been Complete"
-(221 more: find "words" or outline)
+top: l1 "image news.ycombinator.com" l2 "Hacker News" l3 "new" l5 "comments" l6 "ask" l202 "6 minutes ago" l207 "7 minutes ago" l213 "10 minutes ago" +132
+list (30): l200 "Ask HN: What are we talking about when we talk about Harvest Now, Decrypt Later?" l204 "Afterimage – Local-only Rewind replacement for Mac, no cloud, no AI" l210 "Zero-Trace Spatial and Episodic Key Derivation Standard" l216 "We Kept JavaScript Out of Hatamoto" l222 "CrimeWatch – ICCS crime maps, 5.28M police reports running on a $7/mo…"
+(220 more: find "words" or outline)
 ```
 
 </details>
@@ -358,8 +358,8 @@ footer: l4 "Elemental Selenium" l5 "Sauce Labs"
 
 | Call | Actions | browse | tree | screenshots |
 |---|---:|---:|---:|---:|
-| `open https://www.bbc.com/news` | 1 | 142 | 8,831 | 1,425 |
-| `click "Accept and Continue"` | 1 | 421 | 8,822 | 1,425 |
+| `open https://www.bbc.com/news` | 1 | 142 | 8,882 | 1,425 |
+| `click "Accept and Continue"` | 1 | 440 | 8,879 | 1,425 |
 
 <details><summary>What the agent got back</summary>
 
@@ -370,11 +370,12 @@ frame "SP Consent Message" from cdn.privacy-mgmt.com: l110 "Terms of Use" l111 "
 dialog d1 closed
 appeared: b11 "Subscribe" b12 "Close subscription banner"
 gone: l110 "Terms of Use" l111 "Privacy Policy" l112 "Advertising FAQs" l113 "here" +1 more
+l2 "Watch 24/7 News": now says "Watch 24/7 News"
 new text: "Advertisement" | "BBC subscribers get unlimited access for less than $1/week"
 page "BBC News - Breaking news, video and the latest top stories from the U.S. and around the world" https://www.bbc.com/news
 # News
-top: b1 "Open menu" [closed] l2 "Watch Live" l3 "British Broadcasting Corporation" b2 "Subscribe" l4 "Sign In" +13
-list (30): l31 "What we learned from Jensen Huang's tense Senate hearing During the hearing, senators pressed the Nvidia boss over repo…" l32 "Why are tech firms worried about our online security? OpenAI, Anthrop…" l33 "Watch: President Trump and First Lady Melania light up National Chris…" l34 "How El Niño is impacting global weather The climate phenomenon will b…" l35 "No, the Taliban didn't ban the use of women's names - but it's compli…"
+top: b1 "Open menu" [closed] l2 "Watch 24/7 News" l3 "British Broadcasting Corporation" b2 "Subscribe" l4 "Sign In" +13
+list (30): l31 "What we learned from Jensen Huang's tense Senate hearing During the hearing, senators pressed the Nvidia boss over repo…" l32 "Carney abandons 2030 climate target as his major projects bill advanc…" l33 "Watch: President Trump and First Lady Melania light up National Chris…" l34 "No, the Taliban didn't ban the use of women's names - but it's compli…" l35 "Russell Brand lodges appeal after rape and sexual assault convictions…"
 ## "More to explore" "Most watched" "Also in news" "Most read" "Sport"
 parts: nav "Home" 14, nav "US & Canada" 11, footer 9, nav "Footer navigation" 17, nav "Terms of Use" 12
 frame "Payment and account management" from buy-eu.piano.io: b11 "Subscribe" b12 "Close subscription banner"

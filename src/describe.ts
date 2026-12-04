@@ -24,6 +24,8 @@ export interface Snapshot {
   readonly focus: string | null;
   readonly alerts: readonly string[];
   readonly blocks: readonly string[];
+  /** Links and buttons inside a text block, by the block's words. */
+  readonly inside?: Readonly<Record<string, readonly string[]>>;
   readonly captcha: boolean;
   readonly y: number;
   readonly height: number;
@@ -122,7 +124,18 @@ export function describeChange(before: Snapshot, after: Snapshot, live: Readonly
     if (now !== undefined && now.n !== was.n && (count.get(was.n) ?? 0) > 0) count.set(was.n, count.get(was.n)! - 1);
   }
   const removed = [...count.values()].reduce((sum, value) => sum + value, 0);
-  if (added.length > 0) lines.push(`new text: ${added.slice(0, 4).map(quote).join(" | ")}${added.length > 4 ? ` +${added.length - 4} more` : ""}`);
+  // A link or button inside new words is named with them: it may have kept a handle from before, so "appeared" does not list it.
+  const marked = (block: string): string => {
+    let text = block;
+    for (const handle of after.inside?.[block] ?? []) {
+      const name = after.things[handle]?.n;
+      if (name === undefined || appeared.includes(handle)) continue;
+      const at = text.indexOf(name);
+      text = at < 0 ? `${text} [${handle} ${quote(name)}]` : `${text.slice(0, at + name.length)} [${handle}]${text.slice(at + name.length)}`;
+    }
+    return text;
+  };
+  if (added.length > 0) lines.push(`new text: ${added.slice(0, 4).map(marked).map(quote).join(" | ")}${added.length > 4 ? ` +${added.length - 4} more` : ""}`);
   if (removed > 0 && added.length === 0 && gone.length === 0 && closed.length === 0) lines.push(`${removed} ${removed === 1 ? "line" : "lines"} of text went away`);
   if (after.captcha && !before.captcha) lines.push(CAPTCHA);
   return lines.length === 0 ? ["nothing changed"] : lines;

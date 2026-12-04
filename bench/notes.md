@@ -178,6 +178,47 @@ key hint (`says: "Add a label, then press Enter"`), without which the label
 was lost in 2 of 6 runs. The ten web tasks did not get worse: lean browse
 95,839 tokens and $0.155 (round 2: 98,562 and $0.166), 20/20.
 
+## Round 4a: links in new words, and addresses that do not exist (Sonnet 5.5)
+
+Two fixes for round 3's wobble. New text names the links and buttons inside
+it (`new text: "Your account is ready. Log in [l3] to start."`), because such
+a link can keep a handle from before and so not be listed as appeared. `open`
+of an address the server does not have says so (`no page at …/cart.html: it
+answered 404; this site has no such address…`).
+
+Browse only, five flows × 3 each prompt, same Sonnet (`claude-sonnet-5-5`);
+Playwright's round 3 numbers stand. Every run right (30/30).
+
+| Lean prompt, tokens a run ± sd (spread) | Round 3 | Round 4a |
+|---|---:|---:|
+| Book appointment | 14,725 ± 505 (3%) | 14,377 ± 27 (0%) |
+| Quote wizard | 22,815 ± 70 (0%) | 21,412 ± 4,180 (20%) |
+| Sign up and log in | 35,971 ± 6,394 (18%) | 31,468 ± 22 (0%) |
+| Shop checkout | 23,465 ± 5,431 (23%) | 18,369 ± 1,298 (7%) |
+| Helpdesk ticket | 15,586 ± 1,594 (10%) | 16,083 ± 580 (4%) |
+| **All: mean a run, mean spread** | 22,512, 11% | 20,342, 6% |
+| Cost, seconds a task, turns | $0.313, 19.1, 8.0 | $0.290, 19.2, 7.5 |
+
+Default prompt: sign-up spread 10% → 8%, checkout 12% → 3%, quote wizard 10%
+→ 32%, mean a run 41,449 → 40,615, mean spread 10% → 13%, $0.469 → $0.456,
+18.8 → 19.0 s.
+
+Read with care:
+- Sign-up: the three lean runs now take the same 11 turns and click "Log in"
+  without searching for it.
+- Checkout: no run opened a guessed address this time (3 of 6 runs did in
+  round 3), so the 404 message was not exercised by Claude here; only the
+  tests show it works. Part of the smaller spread may be luck.
+- Quote wizard: one run in each prompt took 9 and 11 turns. Up to the point
+  where they split off, browse's answers have the same sizes as in the short
+  runs; Claude chose to `find` the button and `read` before clicking
+  "Continue". Three runs are too few to say how often that happens.
+
+The ten web tasks (lean, × 2): 20/20, 97,542 tokens, $0.156, 8.7 s (round 3:
+95,839, $0.155, 9.3 s; the difference is one Python docs run that took 2
+turns then and 3 now). Their default-prompt rows in CLAUDE-AB.md are round
+3's. `npm run bench`: 14/14, 5,260 tokens (round 3: 5,245).
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to

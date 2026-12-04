@@ -205,3 +205,30 @@ test("form steps the way agents write them: the row at the end, a handle in quot
   step = await run(`select "${handle}" "3"`);
   assert.equal(step.failed, false, step.said);
 });
+
+test("with --test-sites: after \"Account created\" the log in link in the new words is named with its handle", { skip }, async () => {
+  const own = tempProfile();
+  const tester = new BrowseSession({ chrome, profile: own, headless: true, testSites: true });
+  try {
+    site.reset();
+    await tester.run(`open ${site.origin}/account.html#signup`);
+    const step = await tester.run('type "Full name" "Ada Lovelace"; type "Email" "ada@example.com"; type "Password" "Test-pass-2027"; type "Repeat the password" "Test-pass-2027"; click "Create account"');
+    const said = text(step.lines);
+    const handle = /Your account is ready\. Log in \[(l\d+)\] to start\./.exec(said)?.[1];
+    assert.ok(handle, said);
+    const next = await tester.run(`click ${handle}`);
+    assert.match(text(next.lines), /"Password"/);
+  } finally {
+    tester.close();
+    removeProfile(own);
+  }
+});
+
+test("an opened address the site does not have is said plainly", { skip }, async () => {
+  await run(`open ${site.origin}/shop.html`);
+  const step = await run(`open ${site.origin}/cart.html`);
+  assert.match(step.said, /no page at .*cart\.html: it answered 404; this site has no such address/);
+  const page = text(await session.open(`${site.origin}/nowhere`));
+  assert.match(page, /no page at .*nowhere: it answered 404/);
+  assert.doesNotMatch((await run(`open ${site.origin}/shop.html`)).said, /no page at/);
+});
