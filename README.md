@@ -272,11 +272,12 @@ machine, and the upload page of the-internet.herokuapp.com. For the local
 forms an answer counts as right only if the server received the right fields
 and file.
 
-`--suite e2e` runs the five whole tasks instead (`--suite all` runs both).
+`--suite e2e` runs the seven whole tasks instead (`--suite all` runs both).
 Their apps are in `test/fixtures` with the server in `test/apps.mjs`; each run
 starts from a fresh app state, and a run counts as right only if the server
-got the right booking, quote, account, order or ticket and the answer has the
-number the server gave. Two of them type a test password and a test card, so
+got the right booking, quote, account, order, ticket, wishlist entry or
+archived tasks, and the answer has the number or price asked for. Two flows
+("Load more", "Archive done") are repeated work. Two of them type a test password and a test card, so
 browse needs `--browse-args "--test-sites"` (D-61). The consistency table
 gives each task's mean ± standard deviation, range and coefficient of
 variation.

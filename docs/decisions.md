@@ -500,3 +500,224 @@ an address the server answers with 400 or more says so, adding that this site
 has no such address when it is a 404 on the same site. Rerun on Sonnet 5.5:
 30/30 flows right; lean spread 6% (was 11%), checkout 7% (was 23%), sign-up
 0% (was 18%). Numbers and cautions in `bench/notes.md`.
+
+### D-63 — Code mode for browse: a plan with logic, run without the model
+
+**Status.** **Dropped (2026-12-04): measured three ways, none passed the
+stop rule, and the code is removed.** This record is what is left. Approved in
+stages by the user on 2026-12-03 (relayed from the main session's question
+card): stage 0 (a sentence) failed; the user then chose to build the control
+blocks, which Claude hardly used; a last try taught them by a hint instead,
+on the user's "if it works we keep, if not drop".
+
+**Decided on the open questions.** A plan stops before every click that
+commits to something (buy, pay, book, submit, delete, send, and anything that
+may be one: when in doubt it counts) unless that exact button is named in the
+plan.
+
+**Stop rule, written before measuring.** A stage goes on only if, against the
+stage before and in the lean prompt, e2e mean tokens a run or mean turns fall
+by at least 5%; the default prompt does not rise by more than 5%; no fewer
+runs are right; mean spread is at most 2 points higher; and the web tasks use
+at most 3% more tokens. Otherwise work stops and is reported.
+
+**Stage 0 result: stopped here (2026-12-03).** The sentence "Put the whole
+task in one call, later pages too; a wrong step stops and says why." did not
+pass: lean e2e tokens a run rose 4% (19,193 → 19,953) and turns did not fall
+(7.17 → 7.23); default tokens rose 4%. Every run was right on both. The
+sentence is not kept. Numbers in `bench/notes.md`.
+
+**Blocks result: off by default (2026-12-04).** All forms below were built
+(`src/plan.ts`, behind `--blocks`), without the stage 0 sentence, and compared with main: lean
+e2e tokens a run rose 3% (19,193 → 19,812), turns did not fall (7.17 →
+7.14), mean spread went from 8% to 12%, and the web tasks used 5% more
+tokens. Every run was right. The reason is plain: **Claude used a block in 1
+of the 100 runs**. What changed is the fixed cost of the added sentence,
+about 78 tokens a request.
+
+**Round 4c, the blocks taught by a hint: dropped (2026-12-04).** The sentence
+left the tool description; browse added one `hint:` line, once each, when four
+or more rows of a page had the same button, or the same button was clicked
+twice running. Claude then used a block in 13 of 100 runs (all of them right),
+but the runs did not get cheaper: against main run the same day, lean e2e
+tokens a run rose 2% (19,063 → 19,407) and turns did not fall (7.17 → 7.20);
+the web tasks used 4% more tokens, over the 3% allowed. The rule needed a 5%
+fall. All blocks code is removed; its last state is commit d00d3d4 in pull
+request 6. What stays: the two repetition flows in the e2e suite, with their
+fixtures, and the numbers in `bench/notes.md`.
+
+**Built differently from the draft below** (code since removed).
+- The agreed commit rule is stricter than the draft's word list: inside a
+  plan every click needs the button's exact name, written in the plan, unless
+  it plainly commits to nothing (a checkbox or radio, field, select, slider,
+  or a link or tab whose name has no commit word). The word list now only
+  decides which named buttons also happen once for each written line.
+- Enter and Space are refused inside a plan outside a search box, and `click
+  at x y` and `drag` are refused: none can name a button. The clicks that
+  `check` and a made-up `select` make follow the same rule.
+- The sentence tried in the tool description was: "Whole task at once: if says "x";
+  …; otherwise; …; end. repeat until says "x"; …; end. for each row "x";
+  click "y" in this row; end. return text "x"."
+
+**Problem.** Each browse call is a model round trip. In round 4a's end-to-end
+runs (Sonnet 5.5) a task took 7.5 turns (lean prompt) and 6.5 browse calls;
+the quote wizard's good runs took 6 calls, about one a page. Each turn sends
+the whole conversation again. A call can already hold many steps, but it cannot
+decide anything: "if the form says this, fix that", "do this for each row",
+"click Load more until the item is there" all need the model.
+
+Others let the model write code that runs beside the tool: Cloudflare's [Code
+Mode](https://blog.cloudflare.com/code-mode/) (TypeScript in a sandbox, only
+the results come back), Playwright MCP's `browser_run_code_unsafe` and
+browser-use's `browser_exec`. Anthropic's [code execution with
+MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) reports
+150,000 → 2,000 tokens, but most of that is not loading every tool's
+definition; browse has one tool, so that number is not our target.
+
+**Proposal.** The same `browse` tool and the same `steps` string. A few
+control forms in plain words, each block closed by `end`. No JavaScript, no
+expressions, no arithmetic.
+
+| Form | Meaning |
+|---|---|
+| `if CONDITION` … `otherwise` … `end` | one of two sets of steps |
+| `repeat until CONDITION [at most N times]` … `end` | again, until it holds |
+| `for each row "words"` … `end` | once for each list item or table row that says the words; inside, `in this row` |
+| `remember NAME as VALUE` | keeps a value |
+| `return VALUE or NAME, …` | what comes back |
+
+CONDITION is one of: `the page says "words"`, `the page does not say "words"`,
+`there is "Name"`, `"Field" is invalid`, `this row says "words"`.
+VALUE is one of: `text "words"` (the line or sentence that says them),
+`value of "Field"`, `count "words"` (rows that say them), and inside `for
+each`, `this row`.
+
+A remembered value is used as `{name}` in a step. It may be typed only on a
+page of the same origin it was read from, never into an `open` address: a
+page's text cannot be carried to another site.
+
+**Example: the quote wizard**, written after `open …/quote.html`:
+
+```
+type "Full name" "Ada Lovelace"; type "Email address" "ada@example.com"; type "Date of birth" "10/12/1985"; click "Continue"
+type "Registration number" "KD19 XYZ"; select "Make" "Toyota"; type "Year it was made" "2019"; type "Miles you drive a year" "12500"; click "Continue"
+click "Comprehensive"; type "Cover start date" "01/01/2027"; check "I confirm these details are correct"; click "Continue"
+click "Get my quote"
+if the page says "already has a quote"
+  type "Email address" "ada.lovelace@example.org"; click "Get my quote"
+end
+wait for "Your reference is"
+return text "Your reference is"
+```
+
+It should come back as two lines:
+
+```
+done: 15 steps in 5.8 s
+"Your quote is £465.00 a year. Your reference is Q-48213. …"
+```
+
+A loop, for work that repeats:
+
+```
+repeat until the page says "Nordlys reading lamp" at most 10 times
+  click "Load more"
+end
+for each row "desk lamp"
+  if this row says "In stock"
+    remember found as this row
+  end
+end
+return found
+```
+
+"Fix the field the error names" is written as one `if` for each fix the model
+foresees (`if the page says "digits only"` … `end`). browse does not guess a
+fix: an error the plan did not foresee stops it, and the model decides.
+
+**What comes back.**
+- A plan with `return`: one outcome line and the values (200 characters each,
+  2,000 in all; secrets masked). The per-step changes are not sent.
+- Without `return`, and any call with no control forms: as today.
+- On failure: the line that failed and why; which round of a loop; the clicks
+  that already happened (so nothing is sent twice); values kept so far; and a
+  short look at the page (what changed at that step, else its outline, at most
+  about 600 characters) with live handles, so the next call can go on.
+
+**Limits.** 100 steps run, 20 rounds a loop (10 if not said), blocks 2 deep,
+60 seconds. A loop round that leaves the page as it was stops the plan
+(stuck). A parse error runs nothing and answers with the forms.
+
+**Safety.** All of today's rules apply to every step: no password or payment
+typing except D-61's test sites, checked at each `type`; no CAPTCHA solving;
+downloads refused; confirm boxes cancelled unless the plan says `accept`. In
+addition, inside a plan:
+- A step that lands on another site than the plan's start or its own `open`
+  lines stops the plan.
+- A button whose name says it commits (pay, buy, order, book, send, delete,
+  subscribe, confirm, submit) is clicked only when the plan names it in
+  words, matched exactly (no handle, no looser retry), and at most once
+  unless it is inside `for each row`, where it is once a row. This is a word
+  list in English: it lowers the risk and does not prove a click is harmless.
+- Page text can only choose among branches the model wrote. It cannot add a
+  step.
+
+**How Claude learns it.** One sentence added to the tool description:
+"Whole task at once: if says "x" … otherwise … end; repeat until says "x" …
+end; for each row "x" … end; return text "x"." (so `says "x"` is accepted as
+short for `the page says "x"`). That is 118 characters, about 30 tokens a
+request: the tool list goes from 472 to 601 characters, so the 500-character
+test limit would rise to 620. Over 7.5 turns it is about 225 tokens a task,
+near 1% of a lean task; the saved turns have to pay for it. The full forms
+are sent only on a parse error.
+
+**Risks.**
+- **A plan written blind.** After the first look the model has seen one page.
+  It must guess the field names of the next ones. Today it could already chain
+  those steps in one call and mostly does not, so new forms alone may change
+  little. Mitigations: failure is cheap and says what is there; the added
+  sentence asks for the whole task; stage 0 below measures that first.
+- **Wrong branch, quietly.** A condition that is never true skips a fix. The
+  outcome line counts skipped blocks, and `return` fails if its words are not
+  there.
+- **Repeated actions.** Loops can click many times. The once-only rule, the
+  stuck check and the limits hold it.
+- **Wider spread.** Runs may split into "plan worked" and "plan failed".
+- **More to maintain:** a block parser and a runner beside the step runner.
+
+**Other choices.** (A) This proposal. (B) A JavaScript sandbox: more power,
+but page text and raw code in one place, and Playwright and browser-use have
+it already. (C) A second tool for plans: its definition would cost every
+request, used or not. (D) No new forms: only ask for longer calls and make
+failures say more (stage 0). (E) Recorded recipes replayed later: no help on
+a first visit.
+
+**Build in stages, if approved.**
+0. Only the description asking for whole tasks, measured. Keep what it gains.
+1. `if`, `repeat until`, `return`, the failure answer, limits and safety.
+2. `for each row`, `remember`, `{name}`.
+Stop after any stage that does not beat the one before.
+
+**Measurement plan.** Sonnet 5.5, e2e suite and the ten web tasks, lean and
+default prompts, 3 reps (5 for the e2e suite if spread is to be judged: three
+runs cannot). Arms: browse as on main, rerun the same day (`--browse-cli`);
+browse with code mode; Playwright's round 3 numbers. Add two tasks with real
+repetition (page through a list to find items; act on each matching row), or
+code mode has little to show. Report right, turns, tokens ± sd, dollars,
+seconds, and how often a plan ran through at first try.
+
+| Target (lean) | Now (4a) | Aim |
+|---|---:|---:|
+| Right, e2e and web | 15/15, 20/20 | all |
+| Quote wizard turns | 7–9 | 3–4 (1–3 only if page names are guessed right) |
+| Quote wizard tokens | 21,412 | under 12,000 |
+| e2e turns, mean | 7.5 | under 5 |
+| e2e tokens a run | 20,342 | under 14,000 |
+| Spread, mean | 6% | 6% or lower |
+| Web tasks tokens | 97,542 | at most 3% more |
+
+The aims are estimates from the turn counts, not measurements.
+
+**Open questions for the user.** Is a word list for committing buttons enough,
+or should a plan stop before every such click? Should stage 0 alone be tried
+before approving the forms?

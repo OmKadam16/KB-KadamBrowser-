@@ -219,6 +219,153 @@ The ten web tasks (lean, × 2): 20/20, 97,542 tokens, $0.156, 8.7 s (round 3:
 turns then and 3 now). Their default-prompt rows in CLAUDE-AB.md are round
 3's. `npm run bench`: 14/14, 5,260 tokens (round 3: 5,245).
 
+## D-63 stage 0: asking for the whole task in one call (not kept)
+
+One sentence added to the tool description: "Put the whole task in one call,
+later pages too; a wrong step stops and says why." Compared with main on the
+same evening, side by side, Sonnet 5.5, seven flows × 5 each prompt. Two
+flows are new and made of repeated work: "Load more" (page through a book
+list, put one on the wishlist) and "Archive done" (archive each task marked
+Done). The first try hit the account's usage limit; its failed rows were
+discarded and only those runs repeated after the reset.
+
+| Seven flows, tokens a run | main | with the sentence |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens, spread, turns | 19,193, 8%, 7.17 | 19,953, 8%, 7.23 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens, spread, turns | 38,348, 11%, 7.40 | 39,898, 13%, 7.57 |
+| Round 4a's five, lean: tokens, spread, turns | 20,108, 10%, 7.44 | 21,390, 6%, 7.60 |
+| Round 4a's five, default | 40,718, 14%, 7.80 | 43,477, 13%, 8.12 |
+
+| Lean, tokens a run ± sd (5 runs) | main | with the sentence |
+|---|---:|---:|
+| Book appointment | 16,005 ± 2,203 | 15,147 ± 381 |
+| Quote wizard | 19,797 ± 1,681 | 19,991 ± 1,672 |
+| Sign up and log in | 29,857 ± 1,497 | 31,858 ± 236 |
+| Shop checkout | 19,362 ± 2,496 | 22,956 ± 1,697 |
+| Helpdesk ticket | 15,519 ± 1,608 | 16,996 ± 2,111 |
+| Load more | 22,771 ± 651 | 22,776 ± 1,828 |
+| Archive done | 11,038 ± 25 | 9,949 ± 1,365 |
+
+The sentence changed little in how Claude worked: it still goes about a page
+a call, as D-63's first risk said it might. By the stop rule the work stops
+here. The seconds of these runs are not comparable with earlier rounds (two
+benchmarks ran at once). Playwright's MCP was not run on the two new flows.
+
+## D-63 blocks: if, repeat, for each row, return (then off by default; since removed)
+
+Built after stage 0, without its sentence, and measured against main with
+`--blocks`: Sonnet 5.5, seven flows × 5 in each prompt, the ten web tasks × 3
+lean. main's rows are the stage 0 comparison's, from a few hours earlier.
+
+| Seven flows | main | blocks |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, spread, turns | 19,193, 8%, 7.17 | 19,812, 12%, 7.14 |
+| Lean: dollars per 21 runs | $0.402 | $0.400 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, spread, turns | 38,348, 11%, 7.40 | 38,960, 9%, 7.43 |
+| Default: dollars per 21 runs, seconds | $0.626, 21.8 | $0.623, 18.0 |
+| Round 4a's five, lean: tokens, spread, turns | 20,108, 10%, 7.44 | 21,256, 12%, 7.52 |
+| Round 4a's five, default | 40,718, 14%, 7.80 | 41,623, 10%, 7.88 |
+
+| Lean, tokens a run ± sd (5 runs), turns | main | blocks |
+|---|---:|---:|
+| Book appointment | 16,005 ± 2,203, 6.4 | 17,130 ± 2,459, 6.4 |
+| Quote wizard | 19,797 ± 1,681, 7.2 | 21,018 ± 2,041, 7.4 |
+| Sign up and log in | 29,857 ± 1,497, 10.8 | 31,306 ± 1,947, 10.6 |
+| Shop checkout | 19,362 ± 2,496, 6.2 | 20,974 ± 2,494, 6.4 |
+| Helpdesk ticket | 15,519 ± 1,608, 6.6 | 15,850 ± 2,585, 6.8 |
+| Load more | 22,771 ± 651, 8.0 | 22,175 ± 1,845, 7.8 |
+| Archive done | 11,038 ± 25, 5.0 | 10,227 ± 1,590, 4.6 |
+
+| Ten web tasks, lean × 3 | main | blocks |
+|---|---:|---:|
+| Right | 29/30 | 30/30 |
+| Tokens a run, spread, turns | 4,695, 4%, 2.43 | 4,918, 3%, 2.43 |
+| Dollars per 20 runs | $0.150 | $0.151 |
+
+**Claude used a block in 1 of 100 runs** (an "Archive done": `for each row
+"Done"; click "Archive" in this row; end; read`, 4 turns, 8,400 tokens; the
+run without a block that also took 4 turns used 8,574). The rest were written
+as before, about a page a call. The sentence that names the forms adds about
+78 tokens to each request ("just say OK": lean 1,517 → 1,592), which is the
+whole of the token difference. The forms themselves work (`test/plan.test.mjs`
+runs the quote wizard in one call and gets two lines back), but nothing here
+shows Claude saving by them, so they are off by default. Seconds are not
+comparable: main's runs shared the machine with a second benchmark.
+
+`npm run check`: 87/87. `npm run bench`: 14/14, 5,241 tokens (round 4a:
+5,260). One earlier `npm run check` hung in `test/mcp.test.mjs` (a call that
+never answered, on a loaded machine); the file passed three times alone and
+the next full run passed.
+
+## Checks after the blocks, and the test hang (2026-12-04)
+
+`npm run check`: 87/87 in 4 minutes. `npm run bench`: 14/14, 5,232 tokens
+(round 4a 5,260).
+
+Two full `npm run check` runs hung for over 10 minutes the night before, with
+the test files side by side (the last with e2e, parity and session still open;
+every e2e test had passed). `npm test` now runs one file at a time
+(`--test-concurrency=1`, 180 s a test, `--test-force-exit`), and the fixture
+server closes its connections on stop. The serial run passed. The cause of the
+hang is likely, not proven.
+
+The raw rows of main, stage 0 and the blocks are outside the repository, in
+the session notes folder (`round4-rows/`, with `stage.mjs` that sums them).
+
+## Round 4c: the blocks taught by a hint (dropped)
+
+The blocks sentence left the tool description. With `--blocks`, browse added
+one line to an answer, once each, only on repetition: `hint: 12 rows each have
+"Archive"; one call can do those you want: for each row "words they say";
+click "Archive" in this row; end`, or after the same click twice running,
+`repeat until says "words you want"`. No hint named a button whose words
+commit (pay, delete, send and the like). Sonnet 5.5, seven flows × 5 in each
+prompt, the ten web tasks × 3 lean; main run again the same day.
+
+| Seven flows | main | hint |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, spread, turns | 19,063, 8%, 7.17 | 19,407, 7%, 7.20 |
+| Lean: dollars per 21 runs, seconds | $0.395, 17.5 | $0.403, 16.3 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, spread, turns | 36,882, 7%, 7.20 | 37,758, 9%, 7.34 |
+| Default: dollars per 21 runs, seconds | $0.612, 17.0 | $0.621, 16.8 |
+| Round 4a's five, lean: tokens, spread, turns | 20,573, 8%, 7.56 | 21,009, 9%, 7.68 |
+| Round 4a's five, default | 38,788, 6%, 7.52 | 40,449, 11%, 7.84 |
+
+| Lean, tokens a run ± sd (5 runs), turns | main | hint |
+|---|---:|---:|
+| Book appointment | 14,966 ± 503, 6.0 | 15,627 ± 1,123, 6.2 |
+| Quote wizard | 20,503 ± 3,197, 7.4 | 20,556 ± 2,003, 7.4 |
+| Sign up and log in | 31,015 ± 842, 11.0 | 30,816 ± 1,798, 11.0 |
+| Shop checkout | 19,377 ± 2,459, 6.2 | 21,380 ± 2,707, 6.6 |
+| Helpdesk ticket | 17,002 ± 935, 7.2 | 16,668 ± 1,800, 7.2 |
+| Load more | 19,640 ± 2,194, 7.4 | 22,422 ± 631, 8.0 |
+| Archive done | 10,941 ± 160, 5.0 | 8,377 ± 195, 4.0 |
+
+| Ten web tasks, lean × 3 | main | hint |
+|---|---:|---:|
+| Right | 30/30 | 30/30 |
+| Tokens a run, spread, turns | 4,674, 0%, 2.40 | 4,879, 5%, 2.50 |
+| Dollars per 20 runs | $0.148 | $0.146 |
+
+**Verdict: fails the stop rule, so the blocks are removed.** Lean tokens +2%
+and turns +0.4% where a 5% fall was needed; web tokens +4% where 3% is the
+limit. Default (+2%), runs right and spread were within it.
+
+What the hint did do: Claude used a block in 13 of 100 runs (1 of 100 with the
+sentence), all right. "Archive done" lean went from 5 turns to 4 (−23%
+tokens), mostly by putting the clicks in one call, with or without a block.
+"Load more" lean got dearer (+14%): Claude kept clicking one call at a time and
+used a block only for the last step. The two together: no change.
+
+After the removal `src/` is the same as main's. `npm run check`: 79/79 (main's
+78 and the repetition flow). `npm run bench`: 14/14, 5,263 tokens.
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to

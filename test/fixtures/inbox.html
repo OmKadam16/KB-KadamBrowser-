@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Team tasks</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: .4rem; border-bottom: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<main>
+<h1>Team tasks</h1>
+<p id="summary"></p>
+<table><thead><tr><th>Task</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p role="status" id="said"></p>
+</main>
+<script>
+const TASKS = [["Order desk chairs", "Done"], ["Draft the rota", "Open"], ["Fix the side gate", "Waiting"], ["Renew the domain", "Done"], ["Book the fire drill", "Open"], ["Count the stock", "Done"], ["Reply to the landlord", "Open"], ["Replace the kettle", "Done"], ["Update the price list", "Waiting"], ["Clean the server room", "Done"], ["Plan the away day", "Open"], ["Check the first aid box", "Done"]];
+const rows = document.getElementById("rows");
+const summary = () => { document.getElementById("summary").textContent = `${rows.children.length} tasks on the board.`; };
+TASKS.forEach(([title, status], index) => {
+  const row = document.createElement("tr");
+  row.innerHTML = `<td>${title}</td><td>${status}</td><td><button type="button">Archive</button></td>`;
+  row.querySelector("button").addEventListener("click", async () => {
+    await fetch("/api/archive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: index + 1, title }) });
+    row.remove();
+    summary();
+    document.getElementById("said").textContent = `Archived "${title}".`;
+  });
+  rows.append(row);
+});
+summary();
+</script>
+</body>
+</html>

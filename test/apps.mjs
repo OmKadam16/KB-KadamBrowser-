@@ -176,5 +176,19 @@ export async function handleApp(request, response, url, state, received) {
     json(response, 200, { ok: true, id });
     return true;
   }
+  // The next books of the catalogue: a short wait, as a server would take.
+  if (path === "/api/books" && method === "GET") {
+    await delay(300);
+    json(response, 200, { ok: true });
+    return true;
+  }
+  // Repetitive work (D-63): a book put on a wishlist, a task archived.
+  if ((path === "/api/wish" || path === "/api/archive") && method === "POST") {
+    const body = await readJson(request);
+    await delay(150);
+    received.push({ app: path === "/api/wish" ? "wish" : "archive", fields: body });
+    json(response, 200, { ok: true });
+    return true;
+  }
   return false;
 }

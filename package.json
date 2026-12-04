@@ -18,7 +18,7 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 --test-timeout=180000 --test-force-exit test/*.test.mjs",
     "check": "npm run typecheck && npm test",
     "bench": "npm run build && node bench/browse.mjs"
   },
