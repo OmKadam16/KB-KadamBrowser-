@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parcelly — your account</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; }
+  label { display: block; margin: .6rem 0 .2rem; }
+  .error { color: #b00; }
+  .card { border: 1px solid #ccc; border-radius: 6px; padding: .6rem 1rem; margin: .5rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Parcelly</strong>
+  <nav id="nav"></nav>
+</header>
+<main id="page"></main>
+<footer><p>Parcelly is a made-up delivery service used for testing.</p></footer>
+<script>
+const page = document.getElementById("page");
+const nav = document.getElementById("nav");
+let me = null;
+
+async function api(path, body) {
+  const response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { ok: response.ok, ...(await response.json()) };
+}
+
+function form(id, fields, button) {
+  return `<form id="${id}" novalidate>${fields.map(([name, label, type = "text", auto = ""]) => `<label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" ${auto ? `autocomplete="${auto}"` : ""}>`).join("")}
+    <p class="error" role="alert" id="${id}-error"></p><button type="submit">${button}</button></form>`;
+}
+const values = (form) => Object.fromEntries([...form.elements].filter((el) => el.name).map((el) => [el.name, el.value]));
+
+async function route() {
+  const where = location.hash.slice(1) || "home";
+  const answer = await api("/api/me");
+  me = answer.ok ? answer : null;
+  nav.innerHTML = me ? `<a href="#dashboard">Dashboard</a> · <a href="#addresses">Addresses</a> · <button id="logout" type="button">Log out</button>` : `<a href="#login">Log in</a> · <a href="#signup">Sign up</a>`;
+  document.getElementById("logout")?.addEventListener("click", () => { document.cookie = "sid=; Max-Age=0; Path=/"; location.hash = "login"; });
+  if ((where === "dashboard" || where === "addresses" || where === "add-address") && !me) { location.hash = "login"; return; }
+  if (where === "home") page.innerHTML = `<h1>Send parcels for less</h1><p>Sign up to save addresses and book collections.</p><p><a href="#signup">Create an account</a> or <a href="#login">log in</a>.</p>`;
+  if (where === "signup") {
+    page.innerHTML = `<h1>Create your account</h1>` + form("signup", [["name", "Full name", "text", "name"], ["email", "Email", "email", "email"], ["password", "Password", "password", "new-password"], ["password2", "Repeat the password", "password", "new-password"]], "Create account")
+      + `<p>Already have an account? <a href="#login">Log in</a></p>`;
+    document.getElementById("signup").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = values(event.target);
+      const error = document.getElementById("signup-error");
+      if (fields.password !== fields.password2) { error.textContent = "The two passwords are not the same."; return; }
+      const answer = await api("/api/signup", fields);
+      if (!answer.ok) { error.textContent = answer.error; return; }
+      page.innerHTML = `<h1>Account created</h1><p>Your account is ready. <a href="#login">Log in</a> to start.</p>`;
+    });
+  }
+  if (where === "login") {
+    page.innerHTML = `<h1>Log in</h1>` + form("login", [["email", "Email", "email", "username"], ["password", "Password", "password", "current-password"]], "Log in");
+    document.getElementById("login").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const answer = await api("/api/login", values(event.target));
+      if (!answer.ok) { document.getElementById("login-error").textContent = answer.error; return; }
+      location.hash = "dashboard";
+    });
+  }
+  if (where === "dashboard") page.innerHTML = `<h1>Hello, ${me.name}</h1><p>You have ${me.addresses.length} saved address${me.addresses.length === 1 ? "" : "es"}.</p><p><a href="#addresses">Manage addresses</a></p><h2>Recent parcels</h2><p>No parcels yet.</p>`;
+  if (where === "addresses") {
+    page.innerHTML = `<h1>Your addresses</h1>${me.addresses.map((one) => `<div class="card"><strong>${one.label || "Address"}</strong><br>${one.street}, ${one.city} ${one.postcode}</div>`).join("") || "<p>No addresses yet.</p>"}<p><a href="#add-address">Add an address</a></p>`;
+  }
+  if (where === "add-address") {
+    page.innerHTML = `<h1>Add an address</h1>` + form("address", [["label", "Name for this address (like Home or Work)"], ["street", "Street and number", "text", "address-line1"], ["city", "Town or city", "text", "address-level2"], ["postcode", "Postcode", "text", "postal-code"]], "Save address");
+    document.getElementById("address").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const answer = await api("/api/me", values(event.target));
+      if (!answer.ok) { document.getElementById("address-error").textContent = answer.error; return; }
+      location.hash = "addresses";
+      setTimeout(() => page.insertAdjacentHTML("afterbegin", `<p role="status">Address saved. You now have ${answer.addresses.length} saved address${answer.addresses.length === 1 ? "" : "es"}.</p>`), 300);
+    });
+  }
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

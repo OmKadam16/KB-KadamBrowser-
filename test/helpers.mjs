@@ -6,6 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findChrome } from "../dist/cdp.js";
+import { appState, handleApp } from "./apps.mjs";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
@@ -15,9 +16,12 @@ export const chrome = findChrome();
 export async function serveFixtures() {
   /** What forms sent to /submit, oldest first. */
   const received = [];
-  const server = createServer((request, response) => {
+  let state = appState();
+  const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://x");
     const path = url.pathname;
+    // The end-to-end apps' JSON (test/apps.mjs).
+    if (path.startsWith("/api/") && path !== "/api/ping" && await handleApp(request, response, url, state, received)) return;
     // /slow?ms=4000: answers after a while (a picture that takes long to come).
     if (path === "/slow") {
       setTimeout(() => response.writeHead(200, { "content-type": "image/gif" }).end(Buffer.from("R0lGODlhAQABAAAAACw=", "base64")), Number(url.searchParams.get("ms") ?? 3000));
@@ -53,6 +57,11 @@ export async function serveFixtures() {
       });
       return;
     }
+    // GET /redirect?to=URL: sends the browser on (D-61: a local page that leads to another host).
+    if (path === "/redirect") {
+      response.writeHead(302, { location: url.searchParams.get("to") ?? "/" }).end();
+      return;
+    }
     // GET /api/ping: a small JSON answer, for the requests step.
     if (path === "/api/ping") {
       response.writeHead(200, { "content-type": "application/json" }).end('{"pong":true}');
@@ -67,7 +76,8 @@ export async function serveFixtures() {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address();
-  return { origin: `http://127.0.0.1:${port}`, received, stop: () => new Promise((done) => server.close(done)) };
+  // reset: the apps forget their accounts, bookings and quotes (each benchmark run starts the same).
+  return { origin: `http://127.0.0.1:${port}`, received, reset: () => { state = appState(); }, stop: () => new Promise((done) => server.close(done)) };
 }
 
 export function tempProfile() {

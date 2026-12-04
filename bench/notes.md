@@ -147,6 +147,37 @@ on average (round 1: 2.6 s), 1.4 s without Late text, whose page waits 5
 seconds by design. 5–6 s a task is under what Claude Code and two model turns
 take before browse does anything.
 
+## Round 3: whole tasks, end to end (D-62)
+
+Five local apps, each a whole task a person would do: book a barber
+appointment (a calendar, times that load late), get a car insurance quote
+(four pages, a date and a mileage the form refuses until fixed, an email the
+server refuses), sign up then log in then add an address, find the cheapest
+desk lamp in stock and pay with the test card, and file a helpdesk ticket (a
+modal, a dropdown made of divs, an assignee picked from server suggestions,
+a label that needs Enter, a toast). The server records what each app got and
+the check is on that. Sonnet, three runs each, both prompts.
+
+| Lean prompt | Right | Tokens a run | sd / mean (mean over tasks) | Cost | s a task | Turns |
+|---|---:|---:|---:|---:|---:|---:|
+| Playwright MCP | 15/15 | 139,383 | 20% | $0.897 | 23.7 | 17.3 |
+| browse | 15/15 | 22,512 | 11% | $0.313 | 19.1 | 8.0 |
+
+Steadiest: the booking (14,725 ± 505, the same six turns every run) and the
+quote form (22,815 ± 70, eight turns every run). Least steady: checkout (CV
+23%; Claude guessed a `cart.html` address in two runs and lost the cart) and
+sign-up (CV 18%; the "Log in" link kept its handle from the page before, so
+it was not in what appeared, and Claude looked for it). Playwright's spread
+comes mostly from page snapshots whose size depends on when it took them.
+
+What the runs fixed: `type` choosing a button named like the field, picking a
+field by its row (`select "Quantity" in "Lumo Clip" "2"`), a handle in
+quotes, `"Cart (2)"`, `read` after a step reading only the part that changed,
+short `gone:` lists, long lists showing their last items too, and a field's
+key hint (`says: "Add a label, then press Enter"`), without which the label
+was lost in 2 of 6 runs. The ten web tasks did not get worse: lean browse
+95,839 tokens and $0.155 (round 2: 98,562 and $0.166), 20/20.
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to

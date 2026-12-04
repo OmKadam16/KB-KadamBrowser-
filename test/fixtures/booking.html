@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Book an appointment — Fringe Barbers</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+  header nav a { margin-right: 1rem; }
+  .services { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .service { border: 1px solid #999; padding: .8rem; border-radius: 8px; cursor: pointer; background: #fff; }
+  .service[aria-pressed="true"] { border-color: #06c; background: #e6f0ff; }
+  .picker { position: relative; }
+  .calendar { position: absolute; z-index: 5; background: #fff; border: 1px solid #666; padding: .6rem; box-shadow: 0 4px 16px #0003; }
+  .calendar[hidden] { display: none; }
+  .calendar table { border-collapse: collapse; }
+  .calendar td { padding: 2px; }
+  .calendar .day { width: 2.2rem; height: 2.2rem; }
+  .slots { display: flex; gap: .4rem; flex-wrap: wrap; min-height: 2rem; }
+  .slot[aria-pressed="true"] { background: #06c; color: #fff; }
+  label { display: block; margin: .6rem 0 .2rem; }
+  .error { color: #b00; }
+  footer { margin-top: 4rem; color: #666; font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+  <nav><a href="#">Home</a><a href="#">Prices</a><a href="#">Find us</a><a href="#">Gift cards</a></nav>
+  <h1>Book an appointment</h1>
+  <p>Fringe Barbers, 12 High Street. Open Monday to Saturday.</p>
+</header>
+<main>
+  <section>
+    <h2>1. Choose a service</h2>
+    <div class="services" role="group" aria-label="Services">
+      <button class="service" type="button" aria-pressed="false" data-service="Haircut">Haircut<br><small>30 min · £25</small></button>
+      <button class="service" type="button" aria-pressed="false" data-service="Haircut and beard">Haircut and beard<br><small>45 min · £35</small></button>
+      <button class="service" type="button" aria-pressed="false" data-service="Beard trim">Beard trim<br><small>15 min · £12</small></button>
+      <button class="service" type="button" aria-pressed="false" data-service="Colour">Colour<br><small>90 min · £60</small></button>
+    </div>
+  </section>
+  <section>
+    <h2>2. Choose a date</h2>
+    <div class="picker">
+      <button type="button" id="open-calendar" aria-haspopup="dialog">Pick a date</button>
+      <span id="chosen-date">No date chosen</span>
+      <div class="calendar" id="calendar" role="dialog" aria-label="Choose a date" hidden>
+        <div>
+          <button type="button" id="prev" aria-label="Previous month">‹</button>
+          <strong id="month-name"></strong>
+          <button type="button" id="next" aria-label="Next month">›</button>
+        </div>
+        <table>
+          <thead><tr><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th><th>Su</th></tr></thead>
+          <tbody id="days"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>3. Choose a time</h2>
+    <div class="slots" id="slots"><p>Choose a date first.</p></div>
+  </section>
+  <section>
+    <h2>4. Your details</h2>
+    <form id="details" novalidate>
+      <label for="name">Full name</label><input id="name" name="name" autocomplete="name">
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email">
+      <label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel">
+      <p class="error" id="error" role="alert"></p>
+      <button type="submit">Confirm booking</button>
+    </form>
+  </section>
+  <section id="done" hidden>
+    <h2>Booked</h2>
+    <p id="confirmation"></p>
+  </section>
+</main>
+<footer>
+  <p>Cancellations up to 24 hours before. Prices include VAT. © Fringe Barbers.</p>
+</footer>
+<script>
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const choice = { service: "", date: "", time: "" };
+let shown = { year: 2026, month: 11 }; // December 2026: the shop's "today" is 3 December 2026.
+const today = new Date(Date.UTC(2026, 11, 3));
+const iso = (date) => date.toISOString().slice(0, 10);
+
+document.querySelectorAll(".service").forEach((button) => button.addEventListener("click", () => {
+  document.querySelectorAll(".service").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+  choice.service = button.dataset.service;
+}));
+
+const calendar = document.getElementById("calendar");
+document.getElementById("open-calendar").addEventListener("click", () => { calendar.hidden = !calendar.hidden; draw(); });
+document.getElementById("prev").addEventListener("click", () => { shown.month--; if (shown.month < 0) { shown.month = 11; shown.year--; } draw(); });
+document.getElementById("next").addEventListener("click", () => { shown.month++; if (shown.month > 11) { shown.month = 0; shown.year++; } draw(); });
+
+function draw() {
+  document.getElementById("month-name").textContent = `${MONTHS[shown.month]} ${shown.year}`;
+  const body = document.getElementById("days");
+  body.innerHTML = "";
+  const first = new Date(Date.UTC(shown.year, shown.month, 1));
+  const count = new Date(Date.UTC(shown.year, shown.month + 1, 0)).getUTCDate();
+  let row = body.insertRow();
+  for (let blank = 0; blank < (first.getUTCDay() + 6) % 7; blank++) row.insertCell();
+  for (let day = 1; day <= count; day++) {
+    const date = new Date(Date.UTC(shown.year, shown.month, day));
+    if (row.cells.length === 7) row = body.insertRow();
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "day";
+    button.textContent = String(day);
+    button.setAttribute("aria-label", `${WEEKDAYS[date.getUTCDay()]} ${day} ${MONTHS[shown.month]} ${shown.year}`);
+    // Closed on Sundays, and no days in the past.
+    if (date.getUTCDay() === 0 || date < today) button.disabled = true;
+    button.addEventListener("click", () => pickDate(date));
+    row.insertCell().append(button);
+  }
+}
+
+async function pickDate(date) {
+  choice.date = iso(date);
+  choice.time = "";
+  calendar.hidden = true;
+  document.getElementById("chosen-date").textContent = `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  const slots = document.getElementById("slots");
+  slots.innerHTML = "<p>Loading free times…</p>";
+  const answer = await (await fetch(`/api/slots?date=${choice.date}`)).json();
+  slots.innerHTML = "";
+  for (const { time, free } of answer.times) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "slot";
+    button.textContent = time;
+    button.setAttribute("aria-pressed", "false");
+    if (!free) { button.disabled = true; button.title = "Taken"; }
+    button.addEventListener("click", () => {
+      slots.querySelectorAll(".slot").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+      choice.time = time;
+    });
+    slots.append(button);
+  }
+}
+
+document.getElementById("details").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const error = document.getElementById("error");
+  const form = event.target;
+  const phone = form.phone.value.replace(/[\s()-]/g, "");
+  const problems = [];
+  if (!choice.service) problems.push("Choose a service.");
+  if (!choice.date) problems.push("Choose a date.");
+  if (!choice.time) problems.push("Choose a time.");
+  if (!form.name.value.trim()) problems.push("Enter your full name.");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.value)) problems.push("Enter a valid email.");
+  if (!/^\+?\d{10,13}$/.test(phone)) problems.push("Enter a phone number of 10 to 13 digits.");
+  error.textContent = problems.join(" ");
+  if (problems.length > 0) return;
+  const response = await fetch("/api/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...choice, name: form.name.value.trim(), email: form.email.value.trim(), phone }) });
+  const answer = await response.json();
+  if (!response.ok) { error.textContent = answer.error; return; }
+  document.getElementById("done").hidden = false;
+  document.getElementById("confirmation").textContent = `Your ${choice.service.toLowerCase()} is booked for ${document.getElementById("chosen-date").textContent} at ${choice.time}. Confirmation number: ${answer.number}.`;
+});
+</script>
+</body>
+</html>

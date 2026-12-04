@@ -27,6 +27,15 @@ export interface SessionOptions {
   readonly attach?: string | undefined;
   /** Lines of outline at most (default 80). */
   readonly maxLines?: number;
+  /** D-61: type test passwords and test cards, only on pages of a local development host (isTestSite). Off by default. */
+  readonly testSites?: boolean;
+}
+
+/** D-61: localhost, 127.0.0.1, [::1], *.localhost or *.test over http(s), by the exact host of the address. */
+export function isTestSite(url: string): boolean {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return false; }
+  return /^https?:$/.test(parsed.protocol) && /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(parsed.hostname);
 }
 
 const KEYS: Readonly<Record<string, { key: string; code: string; keyCode: number; text?: string }>> = {
@@ -497,6 +506,7 @@ export class BrowseSession {
     const images: Picture[] = [];
     if (steps.length === 0) return { lines: ["no steps; for example: open example.com; click b3; type f1 \"words\"; press Enter"], failed: true, images };
     const lines: string[] = [...this.#intro()];
+    this.#appeared = [];
     const start = await this.#snapshot();
     this.#known = new Set(Object.keys(this.#last?.things ?? {}));
     let current = start;
@@ -535,6 +545,8 @@ export class BrowseSession {
         after = current;
       }
       lines.push(...said);
+      // What this step made appear, for a read later in the same call.
+      this.#appeared = isNewPage(current, after) ? [] : Object.keys(after.things).filter((handle) => current.things[handle] === undefined);
       current = after;
       if (said.some((line) => FAILED.test(line))) {
         failed = true;
@@ -552,7 +564,24 @@ export class BrowseSession {
       lines.push(...(at !== undefined && url !== undefined && at.includes(url) ? outline.slice(1) : outline));
     }
     this.#last = current;
-    return { lines, failed, images };
+    return { lines: lines.map((line) => this.mask(line)), failed, images };
+  }
+
+  /** Handles the last step of this call made appear (read then reads the part around them). */
+  #appeared: string[] = [];
+
+  /** D-61: test secrets typed this session, never repeated in an answer or a trace. */
+  readonly #secrets = new Set<string>();
+
+  /** The text with every test secret typed this session replaced by •••. */
+  mask(text: string): string {
+    let out = text;
+    for (const secret of this.#secrets) {
+      out = out.split(secret).join("•••");
+      // A step's echo cut at 60 characters can end in the start of a secret.
+      for (let cut = secret.length - 1; cut >= 3; cut--) if (out.endsWith(secret.slice(0, cut) + "...")) { out = out.slice(0, -(cut + 3)) + "•••..."; break; }
+    }
+    return out;
   }
 
   /** A handle, or the one thing the words name; `near` picks among several by where each is ("in", "under"). */
@@ -560,7 +589,12 @@ export class BrowseSession {
     if (word === undefined) return { error: `${verb} needs a handle like b3, or the words in quotes, like ${verb} "Sign in"` };
     if (!word.quoted && /^[a-z]\d+$/.test(word.text)) return this.#guessed(word.text, verb) ?? word.text;
     if (!word.quoted) return { error: `${verb} needs a handle like b3, or words in quotes: ${verb} "${word.text}"` };
+    // A handle in quotes ("s4") is still the handle.
+    if (/^[a-z]\d+$/.test(word.text) && this.#now?.things[word.text] !== undefined) return word.text;
     let handles = await this.#call<string[]>(`K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)}, false)`);
+    // "Cart (2)": a button named "Cart" that shows a count beside it.
+    const bare = word.text.replace(/\s*\(\d+\)\s*$/, "");
+    if (handles.length === 0 && bare !== word.text && bare !== "") handles = await this.#call<string[]>(`K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(bare)}, false)`);
     if (handles.length === 0) {
       for (const { frame } of await this.#usableFrames()) {
         try { handles = await this.#frameCall<string[]>(frame, `K.match(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)}, false)`); } catch { continue; }
@@ -571,6 +605,12 @@ export class BrowseSession {
     // Several links to one address are one choice.
     if (handles.length > 1 && (await this.#call<boolean>(`K.sameLink(${JSON.stringify(handles)})`))) return handles[0]!;
     if (handles.length === 0) return { error: `nothing here says ${quote(word.text)}; find with fewer words, or outline` };
+    // type "Search" with a Search button beside the box: only the field can take text.
+    const kind = verb === "type" ? /^f/ : verb === "select" ? /^[sf]/ : verb === "check" || verb === "uncheck" ? /^c/ : null;
+    if (kind !== null && near === undefined) {
+      const fitting = handles.filter((handle) => kind.test(handle));
+      if (fitting.length === 1) return fitting[0]!;
+    }
     const places = await this.#call<string[]>(`K.places(${JSON.stringify(this.#state)}, ${JSON.stringify(word.text)})`);
     if (near !== undefined) {
       const want = near.toLowerCase();
@@ -679,6 +719,11 @@ export class BrowseSession {
         const options: { handles?: boolean; from?: number } = {};
         if (handles) options.handles = true;
         if (from !== undefined && Number.isFinite(from)) options.from = from;
+        // read right after a step of the same call that made things appear: the part around them (a cart drawer, a new form), not the whole main part.
+        if (target === undefined && from === undefined && this.#appeared.length > 0) {
+          const around = await this.read(`@${this.#appeared.join(",")}`, options);
+          if (!around[0]!.startsWith("nothing here")) return { lines: around, after: await this.#snapshot(), shown: true };
+        }
         return { lines: await this.read(target, options), after: await this.#snapshot(), shown: true };
       }
       case "find": {
@@ -747,6 +792,17 @@ export class BrowseSession {
     if ((verb === "type" || verb === "select") && words.length === 4 && words[1]!.quoted && !words[2]!.quoted && /^(in|into|on|for|as)$/i.test(words[2]!.text)) {
       words = [words[0]!, words[3]!, words[1]!];
     }
+    // select "Quantity" in "Lumo Clip" "2", check "Gift wrap" under "Order 2": the field is picked by its row or heading.
+    let near: string | undefined;
+    // type "Quantity" "2" in "Lumo Clip": the row at the end.
+    if (/^(type|select)$/.test(verb) && words.length === 5 && words[1]!.quoted && words[2]!.quoted && !words[3]!.quoted && /^(in|under|near)$/i.test(words[3]!.text) && words[4]!.quoted) {
+      near = words[4]!.text;
+      words = words.slice(0, 3);
+    }
+    if (/^(type|select|check|uncheck)$/.test(verb) && words[1]?.quoted && !words[2]?.quoted && /^(in|under|near)$/i.test(words[2]?.text ?? "") && words[3]?.quoted && (verb.endsWith("check") || words.length >= 5)) {
+      near = words[3].text;
+      words = [words[0]!, words[1], ...words.slice(4)];
+    }
     const afterHover = this.#hovered;
     this.#hovered = verb === "hover";
     const page = this.#page!;
@@ -757,6 +813,8 @@ export class BrowseSession {
     let wait = 4000;
     /** The thing this step named by its handle: the agent knows its name, so what changed on it is said by handle alone. */
     let target: string | null = null;
+    /** The thing this step acted on, however it was named: the focus moving there goes without saying. */
+    let acted: string | null = null;
     switch (verb) {
       case "click":
       case "hover": {
@@ -786,6 +844,8 @@ export class BrowseSession {
         const handle = await this.#handle(words[1], verb, near);
         if (typeof handle !== "string") return { lines: [handle.error] };
         if (handle === words[1]?.text) target = handle;
+        acted = handle;
+        acted = handle;
         let at = await this.#point(handle, verb);
         if (typeof at === "string") return { lines: [at] };
         if (afterHover && verb === "click") {
@@ -806,18 +866,28 @@ export class BrowseSession {
         if (text === undefined) return { lines: ["type needs a field and the words in quotes: type f1 \"words\""] };
         let handle: string | null = null;
         if (field !== undefined) {
-          const found = await this.#handle(field, "type");
+          const found = await this.#handle(field, "type", near);
           if (typeof found !== "string") return { lines: [found.error] };
           handle = found;
           if (found === field.text) target = found;
+          acted = found;
         }
-        const ready = handle === null ? await this.#call<string>("K.focusField(null)") : (await this.#callFor<string>(handle, `K.focusField(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
+        // D-61: test secrets only when asked for at launch, and only while the page itself is on a test site (checked at every type, so a redirect away is refused).
+        const allow = this.#options.testSites === true && isTestSite(await this.#call<string>("location.href"));
+        const ready = handle === null ? await this.#call<string>(`K.focusField(null, ${allow})`) : (await this.#callFor<string>(handle, `K.focusField(${JSON.stringify(handle)}, ${allow})`, (value) => value === "gone")).value;
         if (ready === "gone") return { lines: [handle === null ? "cannot type: no field here; outline shows what is" : `${handle} is not on this page; outline shows what is`] };
         if (ready === "select" && handle !== null) return this.#step(`select ${handle} "${text.replace(/"/g, "")}"`, before);
+        if (ready.startsWith("sensitive: ") && text !== "") this.#secrets.add(text);
         if (ready.startsWith("sensitive: ")) return { lines: [`will not type into ${handle ?? "this field"}: it is ${ready.slice(11)}. Ask the user to fill it in the browser window themselves.`] };
-        if (ready !== "ok") return { lines: [`cannot type into ${handle ?? "this"}: ${ready === "not a field" ? "it is not a field" : ready}`] };
+        if (ready === "ok-secret" && text !== "") this.#secrets.add(text);
+        if (ready !== "ok" && ready !== "ok-secret") return { lines: [`cannot type into ${handle ?? "this"}: ${ready === "not a field" ? "it is not a field" : ready}`] };
         if (text === "") await this.#key("Delete");
         else await page.send("Input.insertText", { text });
+        // A chip or tag box that takes the text only on a key: say so ("Add a label, then press Enter").
+        if (handle !== null) {
+          const hint = (await this.#callFor<string>(handle, `K.keyHint(${JSON.stringify(handle)})`, () => false).catch(() => ({ value: "" }))).value;
+          if (hint) this.#notes.push(`${handle} says: ${quote(hint)}`);
+        }
         wait = 2500;
         break;
       }
@@ -829,9 +899,10 @@ export class BrowseSession {
         break;
       }
       case "select": {
-        const handle = await this.#handle(words[1], "select");
+        const handle = await this.#handle(words[1], "select", near);
         if (typeof handle !== "string") return { lines: [handle.error] };
         if (handle === words[1]?.text) target = handle;
+        acted = handle;
         const wanted = words[2]?.text;
         if (wanted === undefined) return { lines: [`select needs the option in quotes: select ${handle} "Option"`] };
         const chosen = (await this.#callFor<string>(handle, `K.choose(${JSON.stringify(handle)}, ${JSON.stringify(wanted)})`, (value) => value === "gone")).value;
@@ -931,7 +1002,7 @@ export class BrowseSession {
         return { lines: [this.#acceptText !== null ? `the next prompt box will be answered ${quote(this.#acceptText)}` : "the next confirm or prompt box will be accepted"], after: before };
       case "check":
       case "uncheck": {
-        const handle = await this.#handle(words[1], verb);
+        const handle = await this.#handle(words[1], verb, near);
         if (typeof handle !== "string") return { lines: [handle.error] };
         if (handle === words[1]?.text) target = handle;
         const state = (await this.#callFor<boolean | string>(handle, `K.checked(${JSON.stringify(handle)})`, (value) => value === "gone")).value;
@@ -1025,7 +1096,7 @@ export class BrowseSession {
       return { lines: [...prefix, `now at ${after.url} ${quote(after.title)}`, ...(after.captcha ? [CAPTCHA] : []), ...this.#takeNotes()], after, moved: true };
     }
     const change = describeChange(before, after, this.#live)
-      .filter((line) => target === null || line !== `focus: ${target}`)
+      .filter((line) => line !== `focus: ${target}` && line !== `focus: ${acted}`)
       .map((line) => target !== null && line.startsWith(`${target} "`) ? line.replace(/^(\S+) "(?:[^"\\]|\\.)*"(?: in "(?:[^"\\]|\\.)*")?: /, "$1: ") : line);
     if (change.length === 0) change.push("nothing changed");
     const said = prefix.length > 0 && change[0] === "nothing changed" ? prefix : [...prefix, ...change];

@@ -147,3 +147,24 @@ test("the skill and the CLAUDE.md snippet name the browse tool", async () => {
   const snippet = readFileSync(new URL("../claude/CLAUDE-snippet.md", import.meta.url), "utf8");
   assert.match(snippet, /`browse` tool from the `kadam-browse`\nMCP server first/);
 });
+
+test("--test-sites: a test password typed on localhost is in neither the answer nor the trace (D-61)", { skip: chrome === null ? "no Chrome installed" : false }, async () => {
+  const site = await serveFixtures();
+  const profile = tempProfile();
+  const trace = join(profile, "..", `trace-${process.pid}-${Date.now()}.jsonl`);
+  const mcp = client(profile, ["--test-sites"], { KADAM_BROWSE_TRACE: trace });
+  await mcp.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  mcp.notify("notifications/initialized");
+  const port = new URL(site.origin).port;
+  await mcp.request("tools/call", { name: "browse", arguments: { steps: `open http://localhost:${port}/account.html#signup` } });
+  const typed = await mcp.request("tools/call", { name: "browse", arguments: { steps: 'type "Full name" "Ada"; type "Password" "Test-pass-2027"' } });
+  const answer = typed.result.content.map((part) => part.text ?? "").join("\n");
+  assert.match(answer, /"Password": ="•••"|f\d+: ="•••"/, answer);
+  assert.doesNotMatch(answer, /Test-pass/);
+  await mcp.close();
+  const lines = readFileSync(trace, "utf8");
+  assert.match(lines, /type \\"Password\\" \\"•••\\"/);
+  assert.doesNotMatch(lines, /Test-pass/);
+  await site.stop();
+  removeProfile(profile);
+});
