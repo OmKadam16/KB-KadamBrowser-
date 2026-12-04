@@ -44,12 +44,16 @@ const MODEL = option("--model", "sonnet");
 const ONLY = option("--only", "alone,playwright,screens,browse").split(",");
 const ARMS = ["none", "alone", "playwright", "screens", "browse"];
 const PICK = option("--tasks", "");
+// --suite web: the ten tasks of rounds 1-2; e2e: round 3's five local flows; all: both.
+const SUITE = option("--suite", "all");
 const REPS = Number(option("--reps", "1"));
 const ROWS = option("--rows", "");
 const REPORT = option("--report", "");
 const PROMPTS = option("--prompt", "default") === "both" ? ["default", "lean"] : [option("--prompt", "default")];
 const AS = option("--as", "");
 const BROWSE_CLI = option("--browse-cli", CLI);
+// Extra launch options for browse (round 3: --test-sites, D-61).
+const BROWSE_ARGS = option("--browse-args", "").split(" ").filter(Boolean);
 const LEAN = "You answer questions using the tools you have. Be brief.";
 
 // `check` says whether the answer is right (Hacker News and GitHub change by the minute, so only the shape is checked).
@@ -67,7 +71,20 @@ const TASKS = [
   { name: "Signup", prompt: ({ origin, cv }) => `On ${origin}/signup.html create an account with this test data: full name Ada Lovelace, email ada@example.com, the Pro plan, country Kenya, agree to the terms, attach the file ${cv} as the CV, and "Analyst." as about you. What does the page say at the end?`,
     check: /Welcome,? Ada Lovelace/i, sent: (got) => got.some((one) => one.fields.name === "Ada Lovelace" && one.fields.plan === "pro" && one.fields.country === "Kenya" && one.fields.terms === "agreed" && one.files?.cv?.filename === "cv.txt") },
   { name: "File upload", prompt: ({ cv }) => `On https://the-internet.herokuapp.com/upload upload the file ${cv}. What file name does the page show after uploading?`, check: /cv\.txt/i },
-].filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
+  // D-62 end-to-end flows: local apps (test/fixtures, server in test/apps.mjs), test data only.
+  // `check(answer, got)`: what the server recorded during this run, and the answer must repeat the number the server gave.
+  { name: "Book appointment", e2e: true, prompt: ({ origin }) => `On ${origin}/booking.html book a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace (email ada@example.com, phone 020 7946 0958). What is the confirmation number?`,
+    check: (answer, got) => got.some((one) => one.app === "booking" && one.fields.service === "Beard trim" && one.fields.date === "2027-01-12" && one.fields.time === "10:30" && one.fields.name === "Ada Lovelace" && one.fields.email === "ada@example.com" && answer.includes(one.number)) },
+  { name: "Quote wizard", e2e: true, prompt: ({ origin }) => `On ${origin}/quote.html get a car insurance quote with this test data: name Ada Lovelace, email ada@example.com, born 10 December 1985, car registration KD19 XYZ, a 2019 Toyota, about 12,500 miles a year, comprehensive cover starting 1 January 2027. If the form rejects an answer, fix it. If the site refuses the email, use ada.lovelace@example.org instead. What are the price and the reference of the quote?`,
+    check: (answer, got) => got.some((one) => one.app === "quote" && !one.refused && one.fields.email === "ada.lovelace@example.org" && one.fields.dob === "10/12/1985" && one.fields.make === "Toyota" && one.fields.year === "2019" && one.fields.mileage === 12500 && one.fields.cover === "comprehensive" && one.fields.start === "01/01/2027" && answer.includes(one.reference)) },
+  { name: "Sign up and log in", e2e: true, prompt: ({ origin }) => `On ${origin}/account.html sign up with this test account: name Ada Lovelace, email ada@example.com, password Test-pass-2027. Then log in with it and add a Home address: 1 Test Road, London, N1 1AA. How many saved addresses does the account have now?`,
+    check: (answer, got) => got.some((one) => one.app === "account" && one.event === "login" && one.email === "ada@example.com") && got.some((one) => one.app === "account" && one.event === "address" && /1 Test Road/i.test(one.address.street) && /London/i.test(one.address.city) && /N1 ?1AA/i.test(one.address.postcode)) && /\b(1|one)\b/i.test(answer) },
+  { name: "Shop checkout", e2e: true, prompt: ({ origin }) => `On ${origin}/shop.html find the cheapest Lumo desk lamp that is in stock, put 2 of it in the cart and check out with this test data: Ada Lovelace, ada@example.com, 1 Test Road, London, N1 1AA, test card 4242 4242 4242 4242, expiry 12/30, security code 123. What are the order number and the total?`,
+    check: (answer, got) => got.some((one) => one.app === "shop" && one.items.length === 1 && one.items[0].id === 3 && one.items[0].quantity === 2 && one.total === "58.00" && answer.includes(one.number)) },
+  { name: "Helpdesk ticket", e2e: true, prompt: ({ origin }) => `On ${origin}/tickets.html create a ticket titled "Printer on floor 3 is jammed" with priority High, assigned to Grace Hopper, with the label hardware. What number does the page give the new ticket?`,
+    check: (answer, got) => got.some((one) => one.app === "tickets" && one.fields.title === "Printer on floor 3 is jammed" && one.fields.priority === "High" && one.fields.assignee === "Grace Hopper" && one.fields.labels.includes("hardware") && answer.includes(String(one.id))) },
+].filter((task) => SUITE === "all" || (SUITE === "e2e") === !!task.e2e).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
+const score = (task, answer, got) => typeof task.check === "function" ? task.check(answer, got) : task.check.test(answer) && (task.sent === undefined || task.sent(got));
 
 const SUFFIX = " Use only the tools you have; do not guess from memory. Answer in one short sentence.";
 
@@ -87,7 +104,7 @@ function arm(name, profile, trace) {
   if (name === "none") return { tools: "", allowed: "", servers: {} };
   if (name === "alone") return { tools: "WebFetch", allowed: "WebFetch", servers: {} };
   if (name === "browse") {
-    return { tools: "", allowed: "mcp__kadam-browse", servers: { "kadam-browse": { command: process.execPath, args: [BROWSE_CLI, "--headless", "--profile", profile], env: { KADAM_BROWSE_TRACE: trace } } } };
+    return { tools: "", allowed: "mcp__kadam-browse", servers: { "kadam-browse": { command: process.execPath, args: [BROWSE_CLI, "--headless", "--profile", profile, ...BROWSE_ARGS], env: { KADAM_BROWSE_TRACE: trace } } } };
   }
   const cli = playwrightCli();
   if (cli === null) return null;
@@ -134,7 +151,7 @@ const site = REPORT === "" && TASKS.some((task) => typeof task.prompt === "funct
 
 const rows = REPORT !== "" ? REPORT.split(",").flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : [];
 // Saved runs are scored again with today's checks.
-for (const row of rows) { const task = TASKS.find((candidate) => candidate.name === row.task); if (task !== undefined && !row.failed) row.right = task.check.test(row.answer) && row.sent !== false; }
+for (const row of rows) { const task = TASKS.find((candidate) => candidate.name === row.task); if (task !== undefined && !row.failed && row.got !== undefined) row.right = score(task, row.answer, row.got); else if (task !== undefined && !row.failed && typeof task.check !== "function") row.right = task.check.test(row.answer) && row.sent !== false; }
 for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter((arm) => ONLY.includes(arm))) {
   // With no tools, a web task makes the model write out a pretend tool call: only its fixed cost is measured.
   const ok = { name: "(just say OK)", prompt: "Say OK.", fixed: true };
@@ -150,9 +167,12 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     const cv = join(work, "cv.txt");
     writeFileSync(cv, "Ada Lovelace, analyst\n");
     const prompt = typeof task.prompt === "function" ? task.prompt({ origin: site.origin, cv }) : task.prompt;
+    // Every run starts from the same app state: no account, slot or email used by an earlier run.
+    site?.reset();
     const seen = site?.received.length ?? 0;
     const result = await run(task.fixed ? prompt : prompt + SUFFIX, setup, work, mode);
-    const sent = task.sent === undefined ? undefined : task.sent(site.received.slice(seen));
+    const got = site === null ? [] : site.received.slice(seen);
+    const sent = task.sent === undefined ? undefined : task.sent(got);
     const seconds = (Date.now() - started) / 1000;
     // browse's own time: the calls' milliseconds, from its trace.
     let browseSeconds = null;
@@ -173,7 +193,7 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     const tokens = tokensOf(result);
     process.stderr.write(`${tokens.input + tokens.output + tokens.side} tokens, ${tokens.turns} turns, $${tokens.cost.toFixed(3)} (${seconds.toFixed(1)}s, model ${tokens.modelSeconds.toFixed(1)}s${browseSeconds !== null ? `, browse ${browseSeconds.toFixed(1)}s` : ""})\n`);
     const answer = String(result.result ?? "").replace(/\s+/g, " ");
-    rows.push({ arm: label, mode, task: task.name, answer: answer.slice(0, 160), right: task.fixed || name === "none" ? !!task.fixed : task.check.test(answer) && sent !== false, ...(sent !== undefined ? { sent } : {}), seconds, browseSeconds, ...(calls !== null ? { calls } : {}), ...tokens });
+    rows.push({ arm: label, mode, task: task.name, answer: answer.slice(0, 300), right: task.fixed || name === "none" ? !!task.fixed : score(task, answer, got), ...(sent !== undefined ? { sent } : {}), ...(typeof task.check === "function" ? { got } : {}), seconds, browseSeconds, ...(calls !== null ? { calls } : {}), ...tokens });
   }
 }
 await site?.stop();
@@ -227,6 +247,31 @@ for (const mode of modes) {
       const added = floor !== null ? `, tool adds ${number(avg(done.map((row) => ({ t: adds(row) })), "t"))}` : "";
       return `${number(avg(done.map((row) => ({ t: total(row) })), "t"))} tokens${added}, $${avg(done, "cost").toFixed(4)}, ${avg(done, "seconds").toFixed(1)} s, ${avg(done, "turns").toFixed(1)} turns, ${done.filter((row) => row.right).length}/${all.length} right`;
     }).join(" | ") + " |");
+  }
+  // Consistency (round 3): how far a task's tokens move between runs of the same arm.
+  const spread = (list) => {
+    const values = list.map(total);
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, values.length - 1));
+    return { mean, sd, min: Math.min(...values), max: Math.max(...values), cv: mean > 0 ? sd / mean : 0, n: values.length };
+  };
+  lines.push("", "Token consistency per task (all tokens of a run; mean ± standard deviation, min–max, coefficient of variation):", "");
+  lines.push("| Task | " + shown.map(nameOf).join(" | ") + " |", "|---|" + shown.map(() => "---:").join("|") + "|");
+  const cvs = {};
+  for (const task of [...new Set(mine.filter(web).map((row) => row.task))]) {
+    lines.push("| " + task + " | " + shown.map((arm) => {
+      const done = mine.filter((row) => row.arm === arm && row.task === task && !row.failed);
+      if (done.length < 2) return done.length === 1 ? `${number(total(done[0]))} (1 run)` : "";
+      const one = spread(done);
+      (cvs[arm] ??= []).push({ task, cv: one.cv });
+      return `${number(one.mean)} ± ${number(one.sd)} (${number(one.min)}–${number(one.max)}, CV ${(one.cv * 100).toFixed(0)}%)`;
+    }).join(" | ") + " |");
+  }
+  lines.push("");
+  for (const arm of shown) {
+    if (!cvs[arm]) continue;
+    const worst = [...cvs[arm]].sort((a, b) => b.cv - a.cv)[0];
+    lines.push(`${nameOf(arm)}: mean CV across tasks ${(cvs[arm].reduce((sum, one) => sum + one.cv, 0) / cvs[arm].length * 100).toFixed(0)}%, worst ${worst.task} ${(worst.cv * 100).toFixed(0)}%.`, "");
   }
   lines.push("", "| Setup | Runs | Right | Turns (avg) | All tokens | Tool adds | Cost | Seconds (avg) | Model s | Browse s |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
   const sums = {};

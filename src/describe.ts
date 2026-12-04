@@ -36,9 +36,12 @@ export function token(handle: string, thing: Thing): string {
   return `${handle} ${quote(thing.n)}${thing.r ? ` in ${quote(thing.r)}` : ""}${thing.s ? ` [${thing.s}]` : ""}${thing.v ? `=${quote(thing.v)}` : ""}`;
 }
 
+/** The first things, and for a long list its last two too (a calendar's last day says its month), with the count left out. */
 function list(handles: readonly string[], things: Readonly<Record<string, Thing>>, max: number): string {
-  const shown = handles.slice(0, max).map((handle) => token(handle, things[handle]!));
-  return handles.length > max ? `${shown.join(" ")} +${handles.length - max} more` : shown.join(" ");
+  if (handles.length <= max) return handles.map((handle) => token(handle, things[handle]!)).join(" ");
+  const head = handles.slice(0, max - 2).map((handle) => token(handle, things[handle]!));
+  const tail = handles.slice(-2).map((handle) => token(handle, things[handle]!));
+  return `${head.join(" ")} … +${handles.length - max} more … ${tail.join(" ")}`;
 }
 
 const OPPOSITE: Readonly<Record<string, string>> = {
@@ -81,7 +84,8 @@ export function describeChange(before: Snapshot, after: Snapshot, live: Readonly
   const appeared = Object.keys(after.things).filter((handle) => before.things[handle] === undefined && !after.dialogs.includes(handle) && !opened.includes(after.things[handle]!.d ?? ""));
   const gone = Object.keys(before.things).filter((handle) => after.things[handle] === undefined && !before.dialogs.includes(handle) && !closed.includes(before.things[handle]!.d ?? ""));
   if (appeared.length > 0) lines.push(`appeared: ${list(appeared, after.things, 10)}`);
-  if (gone.length > 0) lines.push(`gone: ${list(gone, before.things, 6)}`);
+  // What went is said short (handle and name), and only the first few: the agent cannot act on it any more.
+  if (gone.length > 0) lines.push(`gone: ${gone.slice(0, 4).map((handle) => `${handle} ${quote(before.things[handle]!.n.length > 30 ? before.things[handle]!.n.slice(0, 29) + "…" : before.things[handle]!.n)}`).join(" ")}${gone.length > 4 ? ` +${gone.length - 4} more` : ""}`);
   for (const [handle, now] of Object.entries(after.things)) {
     const was = before.things[handle];
     if (was === undefined || after.dialogs.includes(handle)) continue;

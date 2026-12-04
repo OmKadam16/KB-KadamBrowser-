@@ -18,7 +18,7 @@ export const TOOLS = [
     name: "browse",
     // Sent with every request, so kept to the bone (D-60). A step it does not know answers with the full list.
     description: [
-      "Use websites; use this before other browser or fetch tools. Steps, ;-separated, each answer only what changed:",
+      "Use websites; use this before other browser or fetch tools. Many ;-separated steps a call; each answer says what changed:",
       "open URL (a first look, often the answer); click \"words\" [in \"row\"]; type \"Field\" \"text\"; select \"Field\" \"Option\"; check \"Box\"; upload \"/path\"; press Enter; find \"words\"; read; wait for \"words\"; tabs.",
     ].join(" "),
     inputSchema: { type: "object", properties: { steps: { type: "string" } }, required: ["steps"] },
@@ -49,7 +49,7 @@ export class BrowseServer {
     // KADAM_BROWSE_TRACE=<file>: one line per call with where its time went (for the benchmark).
     const trace = process.env.KADAM_BROWSE_TRACE;
     if (trace !== undefined && trace !== "") {
-      try { appendFileSync(trace, `${JSON.stringify({ ms: Date.now() - started, ...this.#session.timings, chars: text.length, steps: String(args.steps ?? "").slice(0, 200) })}\n`); } catch { /* tracing is best effort */ }
+      try { appendFileSync(trace, `${JSON.stringify({ ms: Date.now() - started, ...this.#session.timings, chars: text.length, steps: this.#session.mask(String(args.steps ?? "")).slice(0, 200) })}\n`); } catch { /* tracing is best effort */ }
     }
     const content: Content[] = [{ type: "text", text }];
     for (const picture of result.images) content.push({ type: "image", data: picture.data, mimeType: "image/jpeg" });

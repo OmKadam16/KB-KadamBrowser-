@@ -34,9 +34,12 @@ if (flag("--help") || flag("-h")) {
   kadam-browse --attach [<folder>]               use your own running Chrome instead; first turn on
                                                  remote debugging at chrome://inspect/#remote-debugging
   kadam-browse try <url> ["click b3; ..."]      open a page and run steps once
+  --test-sites                                   type test passwords and test cards on localhost,
+                                                 127.0.0.1, [::1], *.localhost and *.test only
 
 The window uses its own profile (default ${defaultProfile()}); sign in to sites
-there yourself. It never types passwords or payment details, does not solve
+there yourself. It never types passwords or payment details (except test values
+on local development hosts with --test-sites), does not solve
 CAPTCHAs, and refuses downloads. Delete the profile folder to forget everything.
 `);
   process.exit(0);
@@ -57,6 +60,8 @@ if (attachAt !== -1) {
 }
 const warm = !flag("--no-warm") && process.env.KADAM_BROWSE_WARM !== "0";
 const headless = flag("--headless") || process.env.KADAM_BROWSE_HEADLESS === "1";
+// D-61: test passwords and cards on local development hosts only (tests, the benchmark, your own app).
+const testSites = flag("--test-sites");
 const profile = resolve(option("--profile") ?? defaultProfile());
 const chrome = findChrome() ?? (attach !== undefined ? "" : null);
 if (chrome === null) {
@@ -65,7 +70,7 @@ if (chrome === null) {
 }
 
 if (args[0] === "try") {
-  const session = new BrowseSession({ chrome, profile, headless, attach });
+  const session = new BrowseSession({ chrome, profile, headless, attach, testSites });
   try {
     process.stdout.write(`${(await session.open(args[1] ?? "")).join("\n")}\n`);
     if (args[2] !== undefined) process.stdout.write(`${(await session.run(args[2])).lines.join("\n")}\n`);
@@ -75,5 +80,5 @@ if (args[0] === "try") {
   process.exit(0);
 }
 
-await serve({ chrome, profile, headless, attach, warm });
+await serve({ chrome, profile, headless, attach, warm, testSites });
 process.exit(0);

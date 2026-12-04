@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Helpdesk</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; }
+  header { display: flex; justify-content: space-between; padding: .6rem 1rem; background: #234; color: #fff; }
+  main { padding: 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; }
+  .backdrop { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; }
+  .backdrop[hidden] { display: none; }
+  .modal { background: #fff; padding: 1rem 1.4rem; width: 460px; border-radius: 8px; }
+  label, .label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  .dropdown { position: relative; }
+  [role=listbox] { position: absolute; z-index: 3; background: #fff; border: 1px solid #888; margin: 0; padding: 0; list-style: none; min-width: 220px; }
+  [role=listbox][hidden] { display: none; }
+  [role=option] { padding: .3rem .6rem; cursor: pointer; }
+  [role=option]:hover, [role=option][aria-selected=true] { background: #def; }
+  .chip { display: inline-block; background: #eee; border-radius: 12px; padding: 0 .5rem; margin: 0 .2rem; }
+  .toast { position: fixed; top: 1rem; right: 1rem; background: #163; color: #fff; padding: .7rem 1rem; border-radius: 6px; }
+  .error { color: #b00; }
+</style>
+</head>
+<body>
+<header><strong>Helpdesk</strong><span>Signed in as Test Agent</span></header>
+<main>
+  <h1>Tickets</h1>
+  <button type="button" id="new">New ticket</button>
+  <div id="list"><p>Loading tickets…</p></div>
+</main>
+<div class="backdrop" id="backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">New ticket</h2>
+    <label for="title">Title</label><input id="title" size="40">
+    <label for="details">Details</label><textarea id="details" rows="3" cols="40"></textarea>
+    <span class="label" id="priority-label">Priority</span>
+    <div class="dropdown">
+      <div role="combobox" tabindex="0" id="priority" aria-labelledby="priority-label" aria-haspopup="listbox" aria-expanded="false" style="border:1px solid #888;padding:.3rem .6rem;width:200px;cursor:pointer">Normal ▾</div>
+      <ul role="listbox" id="priority-list" aria-labelledby="priority-label" hidden>
+        <li role="option">Low</li><li role="option" aria-selected="true">Normal</li><li role="option">High</li><li role="option">Urgent</li>
+      </ul>
+    </div>
+    <label for="assignee">Assign to</label>
+    <div class="dropdown">
+      <input id="assignee" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="people" placeholder="Start typing a name" autocomplete="off">
+      <ul role="listbox" id="people" hidden></ul>
+    </div>
+    <label for="label-input">Labels</label>
+    <div><span id="chips"></span><input id="label-input" list="label-options" placeholder="Add a label, then press Enter"></div>
+    <datalist id="label-options"><option value="hardware"><option value="network"><option value="printer"><option value="access"><option value="software"></datalist>
+    <p class="error" id="modal-error" role="alert"></p>
+    <p><button type="button" id="cancel">Cancel</button> <button type="button" id="create">Create ticket</button></p>
+  </div>
+</div>
+<script>
+const form = { priority: "Normal", assignee: "", labels: [] };
+async function loadList() {
+  const list = document.getElementById("list");
+  list.innerHTML = "<p>Loading tickets…</p>";
+  const answer = await (await fetch("/api/tickets")).json();
+  list.innerHTML = `<table><thead><tr><th>#</th><th>Title</th><th>Priority</th><th>Assignee</th><th>Labels</th></tr></thead><tbody>${answer.tickets.map((ticket) => `<tr><td>${ticket.id}</td><td>${ticket.title}</td><td>${ticket.priority}</td><td>${ticket.assignee}</td><td>${ticket.labels.join(", ")}</td></tr>`).join("")}</tbody></table>`;
+}
+const backdrop = document.getElementById("backdrop");
+document.getElementById("new").addEventListener("click", () => {
+  Object.assign(form, { priority: "Normal", assignee: "", labels: [] });
+  document.getElementById("title").value = "";
+  document.getElementById("details").value = "";
+  document.getElementById("assignee").value = "";
+  document.getElementById("priority").textContent = "Normal ▾";
+  document.getElementById("chips").innerHTML = "";
+  document.getElementById("modal-error").textContent = "";
+  backdrop.hidden = false;
+  document.getElementById("title").focus();
+});
+document.getElementById("cancel").addEventListener("click", () => { backdrop.hidden = true; });
+
+// Priority: a dropdown made of a div and a list, not a select.
+const priority = document.getElementById("priority");
+const priorityList = document.getElementById("priority-list");
+priority.addEventListener("click", () => { priorityList.hidden = !priorityList.hidden; priority.setAttribute("aria-expanded", String(!priorityList.hidden)); });
+priorityList.querySelectorAll("[role=option]").forEach((option) => option.addEventListener("click", () => {
+  priorityList.querySelectorAll("[role=option]").forEach((other) => other.setAttribute("aria-selected", String(other === option)));
+  form.priority = option.textContent;
+  priority.textContent = option.textContent + " ▾";
+  priorityList.hidden = true;
+  priority.setAttribute("aria-expanded", "false");
+}));
+
+// Assignee: suggestions come from the server as you type; only a name from the list counts.
+const assignee = document.getElementById("assignee");
+const people = document.getElementById("people");
+let timer = 0;
+assignee.addEventListener("input", () => {
+  form.assignee = "";
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const answer = await (await fetch(`/api/people?q=${encodeURIComponent(assignee.value)}`)).json();
+    people.innerHTML = "";
+    for (const person of answer.people) {
+      const option = document.createElement("li");
+      option.setAttribute("role", "option");
+      option.textContent = person;
+      option.addEventListener("click", () => { form.assignee = person; assignee.value = person; people.hidden = true; assignee.setAttribute("aria-expanded", "false"); });
+      people.append(option);
+    }
+    people.hidden = answer.people.length === 0;
+    assignee.setAttribute("aria-expanded", String(!people.hidden));
+  }, 300);
+});
+
+// Labels: type one and press Enter; it becomes a chip.
+const labelInput = document.getElementById("label-input");
+labelInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || !labelInput.value.trim()) return;
+  event.preventDefault();
+  const label = labelInput.value.trim().toLowerCase();
+  if (!form.labels.includes(label)) form.labels.push(label);
+  labelInput.value = "";
+  document.getElementById("chips").innerHTML = form.labels.map((one) => `<span class="chip">${one} <button type="button" aria-label="Remove label ${one}" data-label="${one}">×</button></span>`).join("");
+  document.querySelectorAll("#chips button").forEach((button) => button.addEventListener("click", () => { form.labels = form.labels.filter((one) => one !== button.dataset.label); button.parentElement.remove(); }));
+});
+
+document.getElementById("create").addEventListener("click", async () => {
+  const error = document.getElementById("modal-error");
+  const title = document.getElementById("title").value.trim();
+  if (!title) { error.textContent = "Give the ticket a title."; return; }
+  if (!form.assignee) { error.textContent = "Choose who to assign it to from the list of names."; return; }
+  const response = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, details: document.getElementById("details").value.trim(), priority: form.priority, assignee: form.assignee, labels: form.labels }) });
+  const answer = await response.json();
+  if (!response.ok) { error.textContent = answer.error; return; }
+  backdrop.hidden = true;
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.setAttribute("role", "status");
+  toast.textContent = `Ticket #${answer.id} created`;
+  document.body.append(toast);
+  setTimeout(() => toast.remove(), 3000);
+  loadList();
+});
+loadList();
+</script>
+</body>
+</html>

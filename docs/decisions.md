@@ -388,3 +388,108 @@ price for a two-request task. 10× fewer tokens: two requests carry 3,040 fixed
 tokens, leaving about 460 for the task at 10×. 5–6 s: Claude Code's start
 (about 2.5 s) and two model turns (about 3.3 s) come first; browse's own part
 is 2.2 s a task (1.4 s without Late text). Details in `bench/notes.md`.
+
+### D-61 — Test passwords and test cards on local pages (`--test-sites`)
+
+**Status.** Approved by the user on 2026-12-03 (option A below); built in round 3.
+
+**Problem.** Round 3's end-to-end tasks include signing up and logging in
+with test credentials (task c) and checking out with a fake test card
+(task d), on local fixture apps. browse refuses on purpose to type into
+password, sign-in code and payment fields (D-57), so it cannot finish those
+two tasks; Playwright's MCP types anything.
+
+**Proposal.** A launch option, `--test-sites`, off by default. With it, browse
+types into password and payment fields only when the page's own address is a
+local development host: exactly `localhost`, `127.0.0.1` or `[::1]`, or a name
+ending in `.localhost` or `.test`. Everywhere else the refusal stays as it is,
+with or without the option. Typed secrets are never repeated in answers (a
+password field already reads back as `•••`; a card field would too). CAPTCHAs
+and downloads stay refused. The tests and the benchmark turn the option on;
+users never need it.
+
+**Other choices.** (B) Build nothing: report that browse finishes 3 of 5 task
+kinds and Playwright 5 of 5. (C) Always allow on loopback, with no option:
+simpler, but a page on localhost can be a proxy for a real site.
+
+**Built.** `kadam-browse --test-sites` (`testSites` in the session options).
+The host is checked at every `type` step, from the page's address at that
+moment, so a local page that redirects to another host is refused; the
+field's own frame must be on a test site too. The names are matched exactly:
+`localhost.evil.com`, `127.0.0.2` and `[::ffff:127.0.0.1]` are not test sites.
+A test secret typed (or refused) in a session is replaced by `•••` in every
+answer, in the echo of the step, and in the `KADAM_BROWSE_TRACE` line, so it
+is in no benchmark row either; password, sign-in code and payment fields read
+back as `•••` everywhere. Tests: `test/e2e.test.mjs` (refusal with the option
+off, allowed and refused host names, a redirect from localhost to another
+host, sign-up and login, checkout) and `test/mcp.test.mjs` (the trace).
+
+### D-62 — Round 3: real multi-step tasks end to end, with steady tokens
+
+**Asked.** Finish real multi-step tasks the way Playwright's MCP does
+(appointments, wizards, login, checkout, app-like pages), with token use that
+stays low and steady from run to run; consistency is a headline number.
+
+**Built.**
+- Five local apps in `test/fixtures` with their server in `test/apps.mjs`
+  (test data only, nothing leaves 127.0.0.1): `booking.html` (service, a
+  calendar with a next-month button, time slots that load late, details,
+  a confirmation number from the server); `quote.html` (a four-step wizard
+  whose date and mileage checks must be noticed and fixed, and a server that
+  refuses the first email); `account.html` (sign up, log in with a cookie,
+  add an address behind the login); `shop.html` (search, filters, a quantity
+  per product card, a cart drawer, checkout with the test card); and
+  `tickets.html` (a modal, a dropdown made of divs, an assignee box filled
+  from the server as you type, label chips that need Enter, a toast that
+  lasts 3 s). The server records what each app sent; every check is on that,
+  plus the number the server gave appearing in the answer. Each benchmark run
+  starts from a fresh app state.
+- `test/e2e.test.mjs`: one browse test per flow, plus D-61's tests.
+- `claude-ab`: `--suite web|e2e|all`, `--browse-args`, server-checked
+  `check(answer, got)`, and a token-consistency table per task (mean ±
+  standard deviation, min–max, coefficient of variation) with each arm's
+  mean and worst CV.
+- D-61, `--test-sites`, for tasks (c) and (d).
+
+**Fixed, from the flows and the runs.**
+- `type "Search" "x"` failed when a Search button sat beside the box: `type`
+  now prefers fields, `select` selects and `check` checkboxes.
+- A field picked by its row: `select "Quantity" in "Lumo Clip" "2"` (the
+  error message already suggested it, and it was refused), `type "Quantity"
+  "2" in "Lumo Clip"`; a handle in quotes (`"s4"`) is the handle; `"Cart (2)"`
+  finds a button named "Cart".
+- `read` right after a step in the same call reads the part around what that
+  step made appear (the cart drawer: 221 characters instead of 1,148 of
+  product cards). Claude adds `read` after most steps on these flows.
+- `gone:` says only handles and names, at most four. Long lists show their
+  first and last two things (a calendar's last day says its month; Claude had
+  clicked "Next month" twice). The `focus:` line is dropped when the focus is
+  on the thing the step acted on. Alerts keep the spaces between their parts.
+- After `type`, a field whose hint names a key says so (`f8 says: "Add a
+  label, then press Enter"`): without it the label was never added in 2 of 6
+  helpdesk runs.
+- The description says many steps go in one call and each answer says what
+  changed (472 characters of definitions, under the 500 the test allows).
+
+**Numbers** (`bench/CLAUDE-AB.md`, 2026-12-03, Sonnet; the five flows × 3,
+the ten web tasks × 2; Playwright's web rows are round 2's from the same day):
+
+| Five flows, lean | Right | Tokens a run (mean) | Cost | s a task | Turns | Mean CV |
+|---|---:|---:|---:|---:|---:|---:|
+| Playwright MCP | 15/15 | 139,383 | $0.897 | 23.7 | 17.3 | 20% |
+| browse | 15/15 | 22,512 | $0.313 | 19.1 | 8.0 | 11% |
+
+Default prompt: Playwright 173,425 a run, $1.063, 27.2 s, 15/15; browse
+41,449, $0.469, 18.8 s, 15/15 (CV 8% and 10%). So on the flows browse uses
+6.2× fewer tokens and 2.9× fewer dollars (lean), 4.2× and 2.3× (default).
+Web tasks, lean: browse 20/20, 95,839 tokens, $0.155, 9.3 s (round 2:
+98,562, $0.166, 10.0 s); default 211,516, $0.319, 8.8 s (round 2: 227,878,
+$0.333, 10.2 s). No regression.
+
+**Still wobbling.** Shop checkout (lean CV 23%): in 2 of 3 runs Claude guessed
+a `cart.html` address, lost the cart and added it again (8 turns against 6).
+Sign up and log in (CV 18%, 10–13 turns): after "Account created" the
+page's "Log in" link keeps its handle from the page before, so it is not in
+what appeared and Claude spends a `find` and a `read`. Next fix: links and
+buttons inside new text are named with it (`new text: "Your account is
+ready. Log in [l5] to start."`).

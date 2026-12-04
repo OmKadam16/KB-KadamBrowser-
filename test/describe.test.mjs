@@ -49,7 +49,8 @@ test("new text, alerts, focus and captcha", () => {
 test("many appeared things are cut short", () => {
   const things = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`l${i + 1}`, { n: `Item ${i + 1}` }]));
   const [line] = describeChange(snap(), snap({ things }));
-  assert.match(line, /^appeared: l1 "Item 1" .* \+5 more$/);
+  // The first eight, then the last two (a calendar's last day says its month).
+  assert.match(line, /^appeared: l1 "Item 1" .* l8 "Item 8" … \+5 more … l14 "Item 14" l15 "Item 15"$/);
 });
 
 test("a new page is another document or another path", () => {

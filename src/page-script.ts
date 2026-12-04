@@ -427,7 +427,8 @@ function valueOf(el, kind) {
   if (kind === "s" && el.tagName === "SELECT") { const option = el.selectedOptions[0]; return option ? clip(clean(option.textContent), 30) : ""; }
   if (kind === "r") return String(el.value !== undefined && el.tagName === "INPUT" ? el.value : el.getAttribute("aria-valuenow") || "");
   if (kind !== "f") return undefined;
-  if (el.tagName === "INPUT" && (el.getAttribute("type") || "").toLowerCase() === "password") return el.value ? "•••" : "";
+  // Passwords, sign-in codes and payment fields are never read back (D-61: also when browse typed a test value there).
+  if (sensitive(el) !== null) return el.value ? "•••" : "";
   const value = el.tagName === "INPUT" || el.tagName === "TEXTAREA" ? el.value : el.textContent;
   return clip(clean(value), 40);
 }
@@ -855,7 +856,7 @@ K.observe = (state) => {
   }
   const active = deepActive();
   const alerts = [...document.querySelectorAll("[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output")]
-    .filter((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((node) => clip(clean(node.textContent), 120)).filter((text) => text !== "");
+    .filter((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((node) => clip(clean(node.innerText || node.textContent), 160)).filter((text) => text !== "");
   return {
     state,
     snapshot: {
@@ -1010,14 +1011,20 @@ K.checked = (handle) => {
   return "not a checkbox";
 };
 
-K.focusField = (handle) => {
+/** D-61: a local development host, where --test-sites lets browse type test passwords and cards. Exact names only. */
+const TEST_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/;
+const onTestSite = () => /^https?:$/.test(location.protocol) && TEST_HOST.test(location.hostname);
+
+K.focusField = (handle, allowSecret = false) => {
   const el = handle === null ? fieldToType() : element(handle);
   if (!el) return "gone";
   if (typeof el === "string") return el;
   const control = el.matches("input, textarea, select, [contenteditable]") ? el : el.querySelector("input, textarea, [contenteditable]");
   if (!control || (control.tagName === "INPUT" && BUTTON_INPUTS.has((control.getAttribute("type") || "").toLowerCase()))) return "not a field";
   const why = sensitive(control);
-  if (why !== null) return "sensitive: " + why;
+  // The field's own page must be a test site too (a frame from a real site inside a local page is refused).
+  const secret = why !== null && allowSecret && onTestSite();
+  if (why !== null && !secret) return "sensitive: " + why;
   if (control.disabled) return "it is disabled";
   // Typing into a select picks the option: the caller selects instead.
   if (control.tagName === "SELECT") return "select";
@@ -1027,7 +1034,16 @@ K.focusField = (handle) => {
   if (active !== control && !control.contains(active)) return "it did not take the focus";
   if (control.select && control.tagName !== "SELECT") control.select();
   else if (control.isContentEditable) { const range = control.ownerDocument.createRange(); range.selectNodeContents(control); const selection = control.ownerDocument.defaultView.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
-  return "ok";
+  return secret ? "ok-secret" : "ok";
+};
+
+/** A field's hint (placeholder or described-by text) when it says which key to press, like "Add a label, then press Enter"; else "". */
+K.keyHint = (handle) => {
+  const el = element(handle);
+  if (!el) return "";
+  const described = (el.getAttribute("aria-describedby") || "").split(/\s+/).map((id) => id && el.ownerDocument.getElementById(id)).filter(Boolean).map((node) => node.textContent).join(" ");
+  const hint = clean([el.getAttribute("placeholder") || "", described].join(" "));
+  return /\b(press|hit)\b.*\b(enter|return|tab|comma|space)\b/i.test(hint) ? clip(hint, 80) : "";
 };
 
 K.choose = (handle, wanted) => {
@@ -1187,6 +1203,17 @@ K.read = (target, withHandles, from, max) => {
     root = document.querySelector("main, [role=main]") || document.querySelector("article") || document.body;
     label = root === document.body ? "the page" : "the main part";
   } else if (target === "page") { root = document.body; label = "the page"; }
+  else if (target.startsWith("@")) {
+    // The part of the page around things that just appeared: their nearest shared region.
+    const els = target.slice(1).split(",").map(element).filter(Boolean);
+    if (els.length === 0) return { error: "nothing here changed" };
+    let common = els[0];
+    while (common && !els.every((el) => common.contains(el))) common = common.parentElement;
+    const region = common && common.closest("dialog, [role=dialog], [role=alertdialog], form, section, aside, article, [role=region], main, [role=main], nav, header, footer, li, tr");
+    if (!region || region === document.body) return { error: "nothing here changed in one part" };
+    root = region;
+    label = "the part that changed";
+  }
   else if (/^[a-z]\d+$/.test(target)) {
     root = element(target);
     if (root === null) return { error: "nothing here is called " + target };

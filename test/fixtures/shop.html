@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lampshop</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; }
+  header { display: flex; gap: 1rem; align-items: center; padding: .6rem 1rem; background: #222; color: #fff; }
+  header a, header button { color: #fff; }
+  .layout { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; padding: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .8rem; }
+  .product { border: 1px solid #ccc; border-radius: 6px; padding: .6rem; }
+  .price { font-weight: 700; }
+  .out { color: #b00; }
+  .drawer { position: fixed; right: 0; top: 0; bottom: 0; width: 340px; background: #fff; border-left: 1px solid #999; padding: 1rem; overflow: auto; box-shadow: -4px 0 16px #0003; }
+  .drawer[hidden] { display: none; }
+  label { display: block; margin: .5rem 0 .2rem; }
+  .error { color: #b00; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Lampshop</strong>
+  <form id="search" role="search"><input id="q" name="q" type="search" placeholder="Search lamps" aria-label="Search"> <button>Search</button></form>
+  <button type="button" id="cart-button" aria-label="Cart">Cart (<span id="cart-count">0</span>)</button>
+</header>
+<div class="layout" id="shop">
+  <aside>
+    <h2>Filters</h2>
+    <fieldset><legend>Brand</legend>
+      <label><input type="radio" name="brand" value="" checked> All brands</label>
+      <label><input type="radio" name="brand" value="Lumo"> Lumo</label>
+      <label><input type="radio" name="brand" value="Brightway"> Brightway</label>
+      <label><input type="radio" name="brand" value="Nordlys"> Nordlys</label>
+    </fieldset>
+    <label><input type="checkbox" id="stock"> In stock only</label>
+    <label for="sort">Sort by</label>
+    <select id="sort"><option value="relevance">Relevance</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select>
+  </aside>
+  <main>
+    <h1 id="heading">All lamps</h1>
+    <p id="status" role="status"></p>
+    <div class="grid" id="results"></div>
+  </main>
+</div>
+<section class="drawer" id="cart" hidden aria-label="Your cart">
+  <h2>Your cart</h2>
+  <div id="cart-lines"></div>
+  <p>Total: <strong id="cart-total">£0.00</strong></p>
+  <button type="button" id="close-cart">Keep shopping</button>
+  <button type="button" id="to-checkout">Checkout</button>
+</section>
+<section id="checkout" hidden>
+  <div style="max-width: 560px; margin: 1rem auto;">
+  <h1>Checkout</h1>
+  <p id="checkout-summary"></p>
+  <form id="pay" novalidate>
+    <h2>Delivery</h2>
+    <label for="name">Full name</label><input id="name" name="name" autocomplete="name">
+    <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email">
+    <label for="street">Street and number</label><input id="street" name="street" autocomplete="address-line1">
+    <label for="city">Town or city</label><input id="city" name="city" autocomplete="address-level2">
+    <label for="postcode">Postcode</label><input id="postcode" name="postcode" autocomplete="postal-code">
+    <h2>Payment</h2>
+    <p>This is a test shop: use the test card 4242 4242 4242 4242.</p>
+    <label for="card">Card number</label><input id="card" name="card" autocomplete="cc-number" inputmode="numeric">
+    <label for="expiry">Expiry (MM/YY)</label><input id="expiry" name="expiry" autocomplete="cc-exp">
+    <label for="cvc">Security code</label><input id="cvc" name="cvc" autocomplete="cc-csc" inputmode="numeric">
+    <p class="error" id="pay-error" role="alert"></p>
+    <button type="submit">Pay now</button>
+  </form>
+  </div>
+</section>
+<section id="thanks" hidden><div style="max-width: 560px; margin: 1rem auto;"><h1>Thank you</h1><p id="thanks-text"></p></div></section>
+<script>
+const cart = new Map(); // id -> { product, quantity }
+let lastResults = [];
+const money = (value) => "£" + value.toFixed(2);
+
+async function search() {
+  const q = document.getElementById("q").value;
+  const brand = document.querySelector("input[name=brand]:checked").value;
+  const stock = document.getElementById("stock").checked ? "1" : "0";
+  const sort = document.getElementById("sort").value;
+  document.getElementById("status").textContent = "Loading…";
+  const answer = await (await fetch(`/api/products?q=${encodeURIComponent(q)}&brand=${encodeURIComponent(brand)}&stock=${stock}&sort=${sort}`)).json();
+  lastResults = answer.products;
+  document.getElementById("heading").textContent = q ? `Results for “${q}”` : "All lamps";
+  document.getElementById("status").textContent = `${answer.products.length} product${answer.products.length === 1 ? "" : "s"}`;
+  const results = document.getElementById("results");
+  results.innerHTML = "";
+  for (const product of answer.products) {
+    const card = document.createElement("article");
+    card.className = "product";
+    card.innerHTML = `<h3>${product.name}</h3><p class="price">${money(product.price)}</p><p class="${product.stock ? "" : "out"}">${product.stock ? "In stock" : "Out of stock"}</p>
+      <label>Quantity <select class="qty">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join("")}</select></label>
+      <button type="button" class="add" ${product.stock ? "" : "disabled"}>Add to cart</button>`;
+    card.querySelector(".add").addEventListener("click", () => {
+      const quantity = Number(card.querySelector(".qty").value);
+      const line = cart.get(product.id) ?? { product, quantity: 0 };
+      line.quantity += quantity;
+      cart.set(product.id, line);
+      drawCart();
+      toast(`Added ${quantity} × ${product.name} to your cart`);
+    });
+    results.append(card);
+  }
+}
+
+function toast(text) {
+  const note = document.createElement("div");
+  note.setAttribute("role", "status");
+  note.style.cssText = "position:fixed;bottom:1rem;left:1rem;background:#222;color:#fff;padding:.6rem 1rem;border-radius:6px";
+  note.textContent = text;
+  document.body.append(note);
+  setTimeout(() => note.remove(), 4000);
+}
+
+function drawCart() {
+  let count = 0;
+  let total = 0;
+  const lines = document.getElementById("cart-lines");
+  lines.innerHTML = "";
+  for (const [id, line] of cart) {
+    count += line.quantity;
+    total += line.quantity * line.product.price;
+    const row = document.createElement("p");
+    row.innerHTML = `${line.quantity} × ${line.product.name} — ${money(line.quantity * line.product.price)} <button type="button" aria-label="Remove ${line.product.name}">Remove</button>`;
+    row.querySelector("button").addEventListener("click", () => { cart.delete(id); drawCart(); });
+    lines.append(row);
+  }
+  if (cart.size === 0) lines.innerHTML = "<p>Your cart is empty.</p>";
+  document.getElementById("cart-count").textContent = String(count);
+  document.getElementById("cart-total").textContent = money(total);
+  return total;
+}
+
+document.getElementById("search").addEventListener("submit", (event) => { event.preventDefault(); search(); });
+document.querySelectorAll("input[name=brand], #stock, #sort").forEach((input) => input.addEventListener("change", search));
+document.getElementById("cart-button").addEventListener("click", () => { drawCart(); document.getElementById("cart").hidden = false; });
+document.getElementById("close-cart").addEventListener("click", () => { document.getElementById("cart").hidden = true; });
+document.getElementById("to-checkout").addEventListener("click", () => {
+  if (cart.size === 0) { toast("Your cart is empty."); return; }
+  const total = drawCart();
+  document.getElementById("cart").hidden = true;
+  document.getElementById("shop").hidden = true;
+  document.getElementById("checkout").hidden = false;
+  document.getElementById("checkout-summary").textContent = [...cart.values()].map((line) => `${line.quantity} × ${line.product.name}`).join(", ") + `. Total ${money(total)}.`;
+});
+document.getElementById("pay").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries([...event.target.elements].filter((el) => el.name).map((el) => [el.name, el.value.trim()]));
+  const missing = ["name", "email", "street", "city", "postcode", "card", "expiry", "cvc"].filter((key) => !fields[key]);
+  const error = document.getElementById("pay-error");
+  if (missing.length > 0) { error.textContent = "Fill in every field: " + missing.join(", ") + " missing."; return; }
+  const response = await fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, items: [...cart.values()].map((line) => ({ id: line.product.id, quantity: line.quantity })) }) });
+  const answer = await response.json();
+  if (!response.ok) { error.textContent = answer.error; return; }
+  document.getElementById("checkout").hidden = true;
+  document.getElementById("thanks").hidden = false;
+  document.getElementById("thanks-text").textContent = `Your order ${answer.number} is placed. You paid £${answer.total}. We will email ${fields.email}.`;
+});
+search();
+</script>
+</body>
+</html>
