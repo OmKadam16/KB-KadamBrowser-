@@ -263,7 +263,7 @@ where a form is sent, checks what the server received.
 
 ```bash
 npm test          # pure tests, plus a headless Chrome on local pages
-npm run bench     # real public sites; writes bench/BROWSE-RESULTS.md
+npm run bench     # public sites (read only) and local pages; writes bench/BROWSE-RESULTS.md
 node bench/claude-ab.mjs --only browse,playwright,none --prompt both --reps 2
                   # real Claude; writes bench/CLAUDE-AB.md
 ```
@@ -274,11 +274,17 @@ arm, where what is left is mostly the browser tool. Its `none` arm has no
 tools, so "tool adds" (an arm's tokens minus `none`'s on the same task) is
 what the browser tool itself costs.
 
-Three of its ten tasks fill in forms with test data: a contact form and a
-three-step signup with a file upload, served from `test/fixtures` on this
-machine, and the upload page of the-internet.herokuapp.com. For the local
-forms an answer counts as right only if the server received the right fields
-and file.
+Three of its ten tasks fill in forms with test data, on pages served from
+`test/fixtures` on this machine: a contact form, a three-step signup with a
+file upload, and a plain upload page. For the two forms an answer counts as
+right only if the server received the right fields and file.
+
+Both benchmarks only read on real sites. `bench/guard.mjs` fails the run if
+anything there is clicked that is named like submit, send, accept, agree,
+allow, buy, pay, book, post, confirm, purchase, sign up, register or
+subscribe, if a native box is accepted, or if a click cannot be named. The
+model benchmark runs real-site tasks only in arms whose clicks it can see
+(browse); Playwright's arms skip them.
 
 Run one benchmark at a time: a lock refuses a second one. It runs headless, at
 low priority, with a pause between runs, and ends everything each run started.

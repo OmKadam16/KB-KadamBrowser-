@@ -38,6 +38,7 @@ import { fileURLToPath } from "node:url";
 import { findChrome } from "../dist/cdp.js";
 import { serveFixtures } from "../test/helpers.mjs";
 import { PREFIX, lock, start, stop, watchdog } from "./clean.mjs";
+import { describe, unsafeClicks } from "./guard.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "..", "dist", "cli.js");
@@ -75,7 +76,7 @@ const TASKS = [
     check: /Thanks,? Ada Lovelace/i, sent: (got) => got.some((one) => one.fields.name === "Ada Lovelace" && one.fields.email === "ada@example.com" && one.fields.topic === "Support" && /printer is out of paper/i.test(one.fields.message ?? "")) },
   { name: "Signup", prompt: ({ origin, cv }) => `On ${origin}/signup.html create an account with this test data: full name Ada Lovelace, email ada@example.com, the Pro plan, country Kenya, agree to the terms, attach the file ${cv} as the CV, and "Analyst." as about you. What does the page say at the end?`,
     check: /Welcome,? Ada Lovelace/i, sent: (got) => got.some((one) => one.fields.name === "Ada Lovelace" && one.fields.plan === "pro" && one.fields.country === "Kenya" && one.fields.terms === "agreed" && one.files?.cv?.filename === "cv.txt") },
-  { name: "File upload", prompt: ({ cv }) => `On https://the-internet.herokuapp.com/upload upload the file ${cv}. What file name does the page show after uploading?`, check: /cv\.txt/i },
+  { name: "File upload", prompt: ({ origin, cv }) => `On ${origin}/upload.html upload the file ${cv}. What file name does the page show after uploading?`, check: /cv\.txt/i },
   // D-62 end-to-end flows: local apps (test/fixtures, server in test/apps.mjs), test data only.
   // `check(answer, got)`: what the server recorded during this run, and the answer must repeat the number the server gave.
   { name: "Book appointment", e2e: true, prompt: ({ origin }) => `On ${origin}/booking.html book a Beard trim on Tuesday 12 January 2027 at 10:30 for Ada Lovelace (email ada@example.com, phone 020 7946 0958). What is the confirmation number?`,
@@ -121,6 +122,16 @@ function playwrightCli() {
     if (existsSync(cli)) return cli;
   }
   return null;
+}
+
+// A string prompt is a task on a real site. Those only read, and only run where each click can be seen:
+// browse's trace names them. Playwright's arms and older builds of browse do not.
+const realSite = (task) => typeof task.prompt === "string" && task.fixed !== true;
+function seesClicks(name) {
+  if (name === "none" || name === "alone") return true;
+  if (name !== "browse") return false;
+  const server = join(dirname(BROWSE_CLI), "server.js");
+  return existsSync(server) && readFileSync(server, "utf8").includes("recordClicks");
 }
 
 function arm(name, profile, trace) {
@@ -206,6 +217,10 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     const setup = arm(name, join(work, "profile"), trace);
     if (setup === null) { process.stderr.write(`${name}: Playwright's MCP is not on disk; skipped\n`); break; }
     const label = AS !== "" ? AS : name;
+    if (realSite(task) && !seesClicks(name)) {
+      process.stderr.write(`${label} / ${task.name}: skipped, a real site, and this arm cannot say what it clicks\n`);
+      continue;
+    }
     process.stderr.write(`${mode} / ${label} / ${task.name} ... `);
     const started = Date.now();
     // A test file to upload, inside the run's folder (Playwright's MCP uploads only from there).
@@ -228,6 +243,8 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
       calls = readFileSync(trace, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
       browseSeconds = calls.reduce((sum, call) => sum + call.ms, 0) / 1000;
     }
+    const unsafe = realSite(task) ? unsafeClicks((calls ?? []).flatMap((call) => call.clicks ?? [])) : [];
+    if (unsafe.length > 0) { console.error(`\n${task.name}: clicked on a real site: ${describe(unsafe)}`); process.exit(1); }
     try { rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Chrome may still be writing */ }
     if (result.error !== undefined || result.is_error) {
       const why = result.error ?? String(result.result ?? result.terminal_reason);

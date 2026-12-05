@@ -33,7 +33,8 @@ export class BrowseServer {
   readonly #session: BrowseSession;
 
   constructor(options: SessionOptions) {
-    this.#session = new BrowseSession(options);
+    const traced = (process.env.KADAM_BROWSE_TRACE ?? "") !== "";
+    this.#session = new BrowseSession({ ...options, ...(traced ? { recordClicks: true } : {}) });
   }
 
   /** Starts the browser in the background, before the first call needs it. */
@@ -49,7 +50,7 @@ export class BrowseServer {
     // KADAM_BROWSE_TRACE=<file>: one line per call with where its time went (for the benchmark).
     const trace = process.env.KADAM_BROWSE_TRACE;
     if (trace !== undefined && trace !== "") {
-      try { appendFileSync(trace, `${JSON.stringify({ ms: Date.now() - started, ...this.#session.timings, chars: text.length, steps: this.#session.mask(String(args.steps ?? "")).slice(0, 200) })}\n`); } catch { /* tracing is best effort */ }
+      try { appendFileSync(trace, `${JSON.stringify({ ms: Date.now() - started, ...this.#session.timings, chars: text.length, steps: this.#session.mask(String(args.steps ?? "")).slice(0, 200), clicks: this.#session.clicks.map((click) => ({ page: click.page, name: click.name === null ? null : this.#session.mask(click.name).slice(0, 80) })) })}\n`); } catch { /* tracing is best effort */ }
     }
     const content: Content[] = [{ type: "text", text }];
     for (const picture of result.images) content.push({ type: "image", data: picture.data, mimeType: "image/jpeg" });

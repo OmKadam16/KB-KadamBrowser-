@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upload</title></head>
+<body>
+<main>
+<h1>File uploader</h1>
+<p><label for="file">File to upload</label> <input id="file" type="file"></p>
+<p><button onclick="const f = document.getElementById('file').files[0]; document.getElementById('out').textContent = f ? 'File uploaded: ' + f.name : 'No file chosen'">Upload</button></p>
+<p id="out" role="status"></p>
+</main>
+</body></html>

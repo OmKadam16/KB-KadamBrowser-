@@ -31,6 +31,8 @@ export interface SessionOptions {
   readonly testSites?: boolean;
   /** D-67: close browse's own Chrome after this many minutes with no call; 0 or none: never. Not the user's Chrome. */
   readonly idleMinutes?: number;
+  /** Keep what each click pressed in `clicks`, for the benchmarks' read-only check on real sites. */
+  readonly recordClicks?: boolean;
 }
 
 /** D-61: localhost, 127.0.0.1, [::1], *.localhost or *.test over http(s), by the exact host of the address. */
@@ -130,6 +132,8 @@ export class BrowseSession {
   #stopping = false;
   /** How long each part of the last call took, in ms (for KADAM_BROWSE_TRACE and the benchmark). */
   timings: Record<string, number> = {};
+  /** With recordClicks: what the last call clicked, and on which page. A name of null could not be read. */
+  clicks: { page: string; name: string | null }[] = [];
   /** True while a step that is not the call's last one runs. */
   #between = false;
   #introduced = false;
@@ -585,6 +589,7 @@ export class BrowseSession {
 
   async #steps(text: string, afterStep?: (step: string) => Promise<void>): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
     this.timings = {};
+    this.clicks = [];
     await this.#ensure();
     const steps = splitSteps(text);
     const images: Picture[] = [];
@@ -732,6 +737,7 @@ export class BrowseSession {
       if (typeof value === "string") return `cannot ${verb} ${handle}: ${value}`;
       if ("x" in value) {
         if (attempt > 0) this.#notes.push(`closed the suggestions that covered ${handle}`);
+        if (/^(click|check|uncheck)$/.test(verb)) await this.#pressed(handle);
         return found.box === null ? value : { x: value.x + found.box.x, y: value.y + found.box.y };
       }
       // D-68: the field's own suggestion list lies over it: leave the field, then try Escape.
@@ -740,6 +746,16 @@ export class BrowseSession {
       else await this.#key("Escape");
       await sleep(300);
     }
+  }
+
+  async #pressed(handle: string): Promise<void> {
+    if (this.#options.recordClicks !== true) return;
+    let name: string | null = null;
+    try {
+      const found = await this.#callFor<string>(handle, `K.nameFor(${JSON.stringify(handle)})`, (value) => value === "gone");
+      if (found.value !== "gone") name = found.value;
+    } catch { /* left null: the check treats a click it cannot name as unsafe */ }
+    this.clicks.push({ page: this.#now?.url ?? "", name });
   }
 
   async #mouse(at: { x: number; y: number }, click: boolean, how: { button?: "left" | "right"; count?: number } = {}): Promise<void> {
@@ -930,6 +946,10 @@ export class BrowseSession {
         if (words[1]?.text === "at" && !words[1].quoted) {
           const [x, y] = words.slice(2).map((word) => word.text).join(" ").split(/[\s,]+/).map(Number);
           if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y)) return { lines: [`${verb} at needs two numbers from the last look: ${verb} at 320 200`] };
+          if (verb === "click" && this.#options.recordClicks === true) {
+            const name = await this.#call<string>(`K.nameAt(${x / this.#lookScale}, ${y / this.#lookScale})`).catch(() => null);
+            this.clicks.push({ page: this.#now?.url ?? "", name });
+          }
           await this.#mouse({ x: x / this.#lookScale, y: y / this.#lookScale }, verb === "click");
           if (verb === "hover") wait = 1500;
           break;
@@ -1107,6 +1127,7 @@ export class BrowseSession {
         break;
       }
       case "accept":
+        if (this.#options.recordClicks === true) this.clicks.push({ page: this.#now?.url ?? "", name: "accept (a native box)" });
         this.#acceptNext = true;
         this.#acceptText = words[1]?.quoted === true ? words[1].text : null;
         return { lines: [this.#acceptText !== null ? `the next prompt box will be answered ${quote(this.#acceptText)}` : "the next confirm or prompt box will be accepted"], after: before };
