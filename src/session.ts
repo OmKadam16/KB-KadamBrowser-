@@ -688,6 +688,14 @@ export class BrowseSession {
     if (handles.length === 1) return handles[0]!;
     // Several links to one address are one choice.
     if (handles.length > 1 && (await this.#call<boolean>(`K.sameLink(${JSON.stringify(handles)})`))) return handles[0]!;
+    // D-68: among links with one name, the one that is a title. Following a link is all this can do.
+    if (handles.length > 1 && near === undefined && (verb === "click" || verb === "hover")) {
+      const title = await this.#call<string | null>(`K.titleLink(${JSON.stringify(handles)})`);
+      if (title !== null) {
+        this.#notes.push(`took ${title}, the title link of ${handles.length} that say ${quote(word.text)}`);
+        return title;
+      }
+    }
     if (handles.length === 0) return { error: `nothing here says ${quote(word.text)}; find with fewer words, or outline` };
     // type "Search" with a Search button beside the box: only the field can take text.
     const kind = verb === "type" ? /^f/ : verb === "select" ? /^[sf]/ : verb === "check" || verb === "uncheck" ? /^c/ : null;
@@ -716,11 +724,22 @@ export class BrowseSession {
   }
 
   async #point(handle: string, verb: string): Promise<{ x: number; y: number } | string> {
-    const found = await this.#callFor<{ x: number; y: number } | string>(handle, `K.point(${JSON.stringify(handle)})`, (value) => value === "gone");
-    const at = typeof found.value === "string" || found.box === null ? found.value : { x: found.value.x + found.box.x, y: found.value.y + found.box.y };
-    if (at === "gone") return `${handle} is not on this page; outline shows what is`;
-    if (typeof at === "string") return `cannot ${verb} ${handle}: ${at}`;
-    return at;
+    type Spot = { x: number; y: number } | { suggestions: true } | string;
+    for (let attempt = 0; ; attempt++) {
+      const found = await this.#callFor<Spot>(handle, `K.point(${JSON.stringify(handle)})`, (value) => value === "gone");
+      const value = found.value;
+      if (value === "gone") return `${handle} is not on this page; outline shows what is`;
+      if (typeof value === "string") return `cannot ${verb} ${handle}: ${value}`;
+      if ("x" in value) {
+        if (attempt > 0) this.#notes.push(`closed the suggestions that covered ${handle}`);
+        return found.box === null ? value : { x: value.x + found.box.x, y: value.y + found.box.y };
+      }
+      // D-68: the field's own suggestion list lies over it: leave the field, then try Escape.
+      if (attempt === 2) return `cannot ${verb} ${handle}: it is covered by a list of suggestions that stays open`;
+      if (attempt === 0) await this.#callFor<string>(handle, `K.leaveField(${JSON.stringify(handle)})`, (answer) => answer === "gone");
+      else await this.#key("Escape");
+      await sleep(300);
+    }
   }
 
   async #mouse(at: { x: number; y: number }, click: boolean, how: { button?: "left" | "right"; count?: number } = {}): Promise<void> {

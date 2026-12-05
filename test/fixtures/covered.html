@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Seed library</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  main { padding: 20px; }
+  #search { position: relative; }
+  #suggest { position: absolute; left: 0; top: 30px; width: 600px; height: 500px; background: #eee; margin: 0; z-index: 2; }
+  .cover { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: rgba(40, 40, 40, 0.9); color: #fff; z-index: 3; padding: 40px; }
+</style></head>
+<body>
+<main>
+<h1>Seed library</h1>
+<div id="search"><input id="q" role="combobox" aria-label="Search seeds" aria-controls="suggest" aria-expanded="false" autocomplete="off">
+<ul id="suggest" role="listbox" hidden><li role="option">runner beans</li><li role="option">broad beans</li></ul></div>
+<p id="found"></p>
+<p><a href="/seed.html">Scarlet runner</a></p>
+<p><a href="/seed.html?v=2">Painted lady</a></p>
+</main>
+<script>
+  const q = document.getElementById("q"), list = document.getElementById("suggest");
+  const open = (yes) => { list.hidden = !yes; q.setAttribute("aria-expanded", String(yes)); };
+  q.addEventListener("input", () => open(true));
+  q.addEventListener("blur", () => setTimeout(() => open(false), 100));
+  q.addEventListener("keydown", (event) => { if (event.key === "Enter") document.getElementById("found").textContent = "2 seeds found for " + q.value; });
+
+  // ?cover=news | consent | accept | human: a box over the whole window.
+  const COVERS = {
+    news: ['role="region"', "<p>Our spring newsletter is out. Growing notes every month.</p><button>Subscribe</button> <button aria-label=\"Close newsletter\">×</button>"],
+    consent: ['role="dialog" aria-label="Cookies"', "<p>We use cookies to remember your seeds.</p><button>Accept all</button> <button>Reject all</button> <button aria-label=\"Close\">×</button>"],
+    accept: ['role="dialog" aria-label="Terms"', "<p>By going on you agree to our terms of use.</p><button>I agree</button> <button aria-label=\"Close\">×</button>"],
+    human: ['role="dialog"', "<p>Verify you are a human to go on.</p><button aria-label=\"Close\">×</button>"],
+  };
+  const wanted = COVERS[new URLSearchParams(location.search).get("cover")];
+  if (wanted) {
+    document.body.insertAdjacentHTML("beforeend", "<div class=\"cover\" " + wanted[0] + ">" + wanted[1] + "</div>");
+    const box = document.querySelector(".cover");
+    box.addEventListener("click", (event) => { const button = event.target.closest("button"); if (button) { window.pressed = (window.pressed || []).concat(button.textContent); box.remove(); } });
+  }
+</script>
+</body></html>

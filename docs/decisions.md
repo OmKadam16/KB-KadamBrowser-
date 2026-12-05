@@ -942,3 +942,69 @@ run's group or naming its folder are ended, never your own Chrome.
 
 **Not chosen.** Ending Chrome by name (would reach yours). No idle limit with a
 window (the case that stays open longest).
+
+### D-68 — Clicks: the title link among many, and what to do about a cover
+
+**Status:** built; the keep rule was met on 2026-12-05. Asked for by the user after the day's runs.
+
+**Problems and causes.**
+
+1. On npm's search page for "zod", `click "zod"` stopped: 17 things are
+   exactly "zod" (the package's title link and the keyword tags of other
+   results). browse picks by itself only when all go to one address, and its
+   list said every one was `under "1000+ packages found"`, which does not help
+   choose. Claude opened the address itself.
+2. After `type "Search packages" "zod"; press Enter`, the search suggestions
+   stayed open over the results and the click said `covered by o4`. browse tries
+   only the middle of the thing, names the cover by a bare handle and never says
+   how to get past it.
+3. example.com's heading "missed": the live page no longer has any heading, and
+   browse does not drop a heading that matches the title. Nothing to fix; a test
+   keeps it that way.
+
+**Decision.**
+
+- **The title link wins.** For `click` and `hover`, when several things match
+  and the ones that are headings (a link in or around a heading) all go to one
+  address, and every other match is a link or a suggestion, browse takes that
+  link and says so in one line. Never for buttons, fields or checkboxes.
+- **Otherwise say where each goes.** In the "several things say" list, links the
+  words around them cannot tell apart also show their address.
+- **A cover.** First another visible part of the same thing is tried. If the
+  cover is the open suggestion list of the field in focus, browse leaves the
+  field (then Escape if needed), clicks and says so. Anything else is not
+  touched: the error says what covers it and, for a popup with a close button,
+  which one closes it.
+- **Consent, terms, human checks.** browse never accepts. For a box that talks of
+  cookies, consent or terms it names only a button that refuses ("Reject all",
+  "Only necessary"); with none it says the choice is the user's. It names no way
+  past a human check.
+
+**Not chosen.** Clicking through the cover from script (would act under a box the
+user must answer, and some pages ignore it). Closing popups by itself (a close
+button is not always harmless). Picking the first of equal matches without a
+sign which is meant.
+
+**Keep rule, written before measuring.** Against main run the same day, Sonnet
+5.5, five runs each, lean and default prompts, the end-to-end and web tasks plus
+new local tasks (many matching links, a covering banner, a heading that matches
+the title): the new fixtures pass (tests, and every run of the new tasks right);
+no task has fewer runs right; tokens a run rise at most 3% in each prompt, for
+the end-to-end tasks and for the web tasks. Otherwise the change is dropped and
+this record stays.
+
+**Result.** Against main run the same day, one run at a time, 400 task runs,
+none failed, every one right in both builds. The web set was nine tasks, not
+ten: "File upload" sends a file to an outside site and was left out. The new
+click tasks were already right on main, after more steps: with the change they
+cost 38% fewer tokens in each prompt (under the suggestions −67%, under the
+banner about −35%). End-to-end tokens a run: lean +1.3%, default −2.7%. Web
+tasks: lean +0.9%, default +0.1%. All conditions met.
+
+One task each rose more than 3% by itself in the lean prompt: "Shop checkout"
+(+7.7%; in two runs Claude opened the cart's address, saw it empty and added
+the lamp again) and "Python docs" (+8.1%; one run took an extra page). Numbers
+in `bench/notes.md`.
+
+On npm's live search page, read only (hover): `took l12, the title link of 17
+that say "zod"`. npm then showed a human check, and the look stopped there.

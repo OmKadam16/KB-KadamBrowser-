@@ -933,12 +933,78 @@ K.point = (handle) => {
   const x = Math.min(Math.max(offset.x + box.left + Math.min(box.width / 2, 200), 1), innerWidth - 1);
   const y = Math.min(Math.max(offset.y + box.top + box.height / 2, 1), innerHeight - 1);
   const top = deepPoint(x, y);
-  if (top && !contains(el, top) && !contains(top, el)) {
-    // A label over its own field is the field.
-    if (!(top.tagName === "LABEL" && top.control === el)) return "it is covered by " + describeElement(top);
+  // A label over its own field is the field.
+  const label = (hit) => hit.tagName === "LABEL" && hit.control === el;
+  if (!top || contains(el, top) || contains(top, el) || label(top)) return { x, y };
+  // The middle is covered: another part of the same thing may not be (D-68).
+  for (const rect of el.getClientRects()) {
+    const across = rect.left + rect.width / 2, down = rect.top + rect.height / 2;
+    for (const [left, high] of [[across, down], [rect.left + 4, down], [rect.right - 4, down], [across, rect.top + 3], [across, rect.bottom - 3]]) {
+      const px = offset.x + left, py = offset.y + high;
+      if (px < 1 || py < 1 || px > innerWidth - 1 || py > innerHeight - 1) continue;
+      const hit = deepPoint(px, py);
+      if (hit && (contains(el, hit) || label(hit))) return { x: px, y: py };
+    }
   }
-  return { x, y };
+  if (suggestionsOver(top)) return { suggestions: true };
+  return coveredBy(top);
 };
+
+/** The list of suggestions of the field in focus, open over something else. Leaving the field closes it. */
+function suggestionsOver(top) {
+  const field = deepActive();
+  if (!field || !textField(field)) return false;
+  let list = null;
+  for (let at = top; at; at = above(at)) if (roleOf(at) === "listbox" || roleOf(at) === "option") list = at;
+  if (!list) return false;
+  const named = ((field.getAttribute("aria-controls") || "") + " " + (field.getAttribute("aria-owns") || "")).split(/\s+/).map((id) => id && field.ownerDocument.getElementById(id)).filter(Boolean);
+  return roleOf(field) === "combobox" || field.hasAttribute("aria-autocomplete") || !!(field.closest("[role=combobox]")) || named.some((node) => contains(node, list) || contains(list, node));
+}
+
+K.leaveField = (handle) => {
+  const el = element(handle);
+  const field = deepActive();
+  if (field && field !== el && field.blur) field.blur();
+  return "ok";
+};
+
+const HUMAN = /verify (that )?you are (a )?human|i'?m not a robot|are you a robot|security check/i;
+const CONSENT = /cookie|consent|gdpr|privacy|personal data|terms (of|and|&)|\bi agree\b|accept all/i;
+// Buttons that refuse. Nothing that says accept, agree, allow, OK or "got it" is ever named.
+const REFUSE = /^(reject|decline|deny|refuse)( all)?( (optional |non-essential )?cookies)?$|^(use )?(only )?(strictly )?(necessary|essential|required)( cookies)?( only)?$|^continue without (accepting|agreeing)$/i;
+const CLOSE = /^(close|dismiss)( .{0,30})?$|^(not now|no,? thanks|maybe later|skip|×|✕|x)$/i;
+
+/** What covers a thing, in words, and the button that closes it when one may be named (D-68). */
+function coveredBy(top) {
+  let box = null, kind = "";
+  for (let at = top; at && at !== document.body && at !== document.documentElement; at = above(at)) {
+    const role = roleOf(at);
+    const dialog = at.tagName === "DIALOG" || role === "dialog" || role === "alertdialog" || at.getAttribute("aria-modal") === "true";
+    const position = getComputedStyle(at).position;
+    if (dialog) { box = at; kind = "a dialog"; }
+    else if (role === "listbox" || role === "menu") { box = at; kind = "an open menu"; }
+    else if (position === "fixed" || position === "sticky") { box = at; if (kind !== "a dialog") kind = "a banner"; }
+  }
+  if (!box) {
+    const handle = describeElement(top);
+    const known = byHandle.get(handle);
+    return "it is covered by " + handle + (known ? " " + quote(nameOf(known, handle[0])) : "");
+  }
+  const frame = top.tagName === "IFRAME" ? clean((top.getAttribute("title") || "") + " " + (top.getAttribute("src") || "")) : "";
+  const words = clean(box.innerText || box.getAttribute("aria-label") || "");
+  const all = clean((box.getAttribute("aria-label") || "") + " " + words + " " + frame).slice(0, 1500);
+  const said = words !== "" ? " " + quote(clip(words, 50)) : "";
+  if (HUMAN.test(all) || CAPTCHAS.test(frame)) return "it is covered by a human check" + said + "; Kadam browse does not solve or go around them: ask the user";
+  const buttons = [...box.querySelectorAll("button, [role=button], a[href], input[type=button], input[type=submit]")].filter((el) => shown(el));
+  const find = (pattern) => buttons.find((el) => pattern.test(nameOf(el, "b")));
+  const call = (el) => { const handle = handleOf.get(el); return (handle !== undefined && byHandle.get(handle) === el ? handle + " " : "click ") + quote(nameOf(el, "b")); };
+  if (CONSENT.test(all)) {
+    const refuse = find(REFUSE);
+    return "it is covered by a cookie or consent box" + said + (refuse ? "; " + call(refuse) + " closes it without accepting" : "; Kadam browse does not accept terms or consent: ask the user to choose");
+  }
+  const close = find(CLOSE);
+  return "it is covered by " + kind + said + (close ? "; " + call(close) + " closes it" : frame !== "" ? " (a frame; outline lists what is in it)" : kind === "a banner" ? "" : "; press Escape may close it");
+}
 
 /** The middle of the smallest shown thing whose words are these, for drag cards with no handle; "none" or "several". */
 K.textPoint = (words) => {
@@ -1098,7 +1164,27 @@ K.sameLink = (handles) => {
   return hrefs.size === 1 && !hrefs.has(null);
 };
 
-/** Where each of several matches is, so the agent can choose: l52 under "Description", l91 in nav. */
+/**
+ * The title link among several things with one name (D-68): the matches that are a heading (a link in or around
+ * one that says just the name) all go to one address, and the rest are links or suggestions. Else null.
+ */
+K.titleLink = (handles) => {
+  if (!handles.every((handle) => /^[lo]/.test(handle) && element(handle))) return null;
+  const titles = handles.filter((handle) => {
+    if (handle[0] !== "l") return false;
+    const el = element(handle);
+    const heading = el.closest("h1, h2, h3, h4, h5, h6, [role=heading]") || el.querySelector("h1, h2, h3, h4, h5, h6, [role=heading]");
+    return !!heading && clean(heading.textContent).toLowerCase() === nameOf(el, "l").toLowerCase();
+  });
+  return titles.length > 0 && K.sameLink(titles) ? titles[0] : null;
+};
+
+/** A link's address, short: without the site when it is this one. */
+function address(el) {
+  if (el.tagName !== "A" || !el.href) return "";
+  try { const url = new URL(el.href); return clip(url.origin === location.origin ? url.pathname + url.search + url.hash : url.host + url.pathname + url.search, 40); } catch (error) { return ""; }
+}
+
 /** Where each thing is: "under" the heading before it, or "in" its region. */
 function whereAll(state, things, events) {
   const under = new Map();
@@ -1133,7 +1219,13 @@ K.places = (state, words) => {
   const want = clean(words).toLowerCase();
   let hits = things.filter((thing) => thing.name.toLowerCase() === want);
   if (hits.length === 0) hits = things.filter((thing) => thing.name.toLowerCase().includes(want));
-  return hits.map((thing) => { const at = where(thing); return thing.h + (at ? " " + at : ""); });
+  const places = hits.map(where);
+  // Links the words around them cannot tell apart are told apart by where they go (D-68).
+  return hits.map((thing, at) => {
+    const alike = places.filter((place) => place === places[at]).length > 1;
+    const to = alike ? address(thing.el) : "";
+    return thing.h + (places[at] ? " " + places[at] : "") + (to ? " → " + to : "");
+  });
 };
 
 /**

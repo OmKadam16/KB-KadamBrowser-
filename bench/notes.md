@@ -495,6 +495,59 @@ tasks.
 | Long article, lean | 24,369 (5) | 22,327 (5) |
 | Long article, default | 38,236 (5) | 37,860 (5) |
 
+## D-68: clicks (kept)
+
+**Cause.** Among many things with one name, browse stopped and described them
+all the same way. A covered target was named by a bare handle, with no way on;
+the cover seen on npm was the search box's own suggestions. The example.com
+"missed heading" was not a bug: that page no longer has one.
+
+**Fix.** The title link is taken and said; a field's own suggestions are closed;
+other covers are described, with the closing button when pressing it accepts
+nothing.
+
+Sonnet 5.5, five runs each, main run the same day, one run at a time with the
+D-67 cleanup. `--suite clicks` is new, on local pages; "File upload" is left
+out of the web tasks.
+
+| Four click tasks | main | D-68 |
+|---|---:|---:|
+| Lean: right | 20/20 | 20/20 |
+| Lean: tokens a run, turns | 8,342, 4.15 | 5,166, 2.80 |
+| Lean: dollars a run, seconds | $0.0099, 12.2 | $0.0076, 9.7 |
+| Default: right | 20/20 | 20/20 |
+| Default: tokens a run, turns | 20,788, 4.60 | 12,740, 2.95 |
+| Default: dollars a run, seconds | $0.0192, 12.3 | $0.0158, 9.6 |
+
+| Seven flows | main | D-68 |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, turns | 19,062, 7.09 | 19,307, 7.20 |
+| Lean: dollars a run, seconds | $0.0200, 19.2 | $0.0203, 20.0 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, turns | 38,115, 7.40 | 37,094, 7.17 |
+| Default: dollars a run, seconds | $0.0299, 19.5 | $0.0294, 19.4 |
+
+| Nine web tasks | main | D-68 |
+|---|---:|---:|
+| Lean: right | 45/45 | 45/45 |
+| Lean: tokens a run, turns | 4,961, 2.53 | 5,005, 2.56 |
+| Lean: dollars a run, seconds | $0.0076, 11.0 | $0.0074, 10.9 |
+| Default: right | 45/45 | 45/45 |
+| Default: tokens a run, turns | 11,111, 2.51 | 11,117, 2.51 |
+| Default: dollars a run, seconds | $0.0163, 11.0 | $0.0163, 11.0 |
+
+| Click task, tokens a run (turns) | main | D-68 |
+|---|---:|---:|
+| Package among tags, lean | 6,464 (3.4) | 6,415 (3.4) |
+| Package among tags, default | 19,590 (4.4) | 16,617 (3.8) |
+| Under suggestions, lean | 13,086 (6.0) | 4,386 (2.4) |
+| Under suggestions, default | 32,050 (6.8) | 10,293 (2.4) |
+| Under a banner, lean | 10,399 (5.2) | 6,439 (3.4) |
+| Under a banner, default | 23,165 (5.2) | 15,702 (3.6) |
+| Heading as title, lean | 3,419 (2.0) | 3,423 (2.0) |
+| Heading as title, default | 8,347 (2.0) | 8,349 (2.0) |
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to
