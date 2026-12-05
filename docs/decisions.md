@@ -724,8 +724,9 @@ before approving the forms?
 
 ### D-64 — A form swapped in place: name its buttons too
 
-**Status.** Proposed 2026-12-04, before building. The task (make the quote
-wizard steady) was approved by the user, relayed from the main session.
+**Status.** **Kept (2026-12-04): it passed the keep rule below.** Proposed
+before building; the task (make the quote wizard steady) was approved by the
+user, relayed from the main session.
 
 **Cause.** The quote wizard changes its form in place, at one address. Browse
 answers with what changed: the new fields appeared, the old ones are gone. A
@@ -776,3 +777,10 @@ lean: the quote wizard's spread is 10% or less in each prompt; no task has
 fewer runs right; lean e2e tokens rise at most 2%; web tokens rise at most
 3%. Otherwise the fix is dropped and this record stays. Five runs are few for
 a spread, so the count of runs that stop before a button is reported too.
+
+**Result.** Against main run the same day, every run right in both (65 each):
+the quote wizard's spread went from 21% to 0% lean and from 7% to 0% default,
+all ten runs took 7 turns, and none stopped before a "Continue" (main: 1 of 5
+lean, 4 of 5 default). Lean e2e tokens a run 19,544 → 19,572 (+0.1%); web
+tasks 4,804 → 4,882 (+1.6%). Only the wizard's second and third page answers
+grew, by 14 and 24 characters. Numbers in `bench/notes.md`.

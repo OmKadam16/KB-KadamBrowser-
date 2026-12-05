@@ -366,6 +366,65 @@ used a block only for the last step. The two together: no change.
 After the removal `src/` is the same as main's. `npm run check`: 79/79 (main's
 78 and the repetition flow). `npm run bench`: 14/14, 5,263 tokens.
 
+## D-64: the quote wizard made steady (kept)
+
+**Cause.** The wizard swaps its form in place. "Continue" and "Back" kept
+their handles, so the answer for the next page listed the new fields and no
+button. In 29 of 62 saved runs (rounds 3 to 4c) Claude stopped to `read` or
+`find "Continue"` first: 8 to 11 turns instead of 7 (table in
+`docs/decisions.md`, D-64). Browse's answers up to the split were the same.
+
+**Fix.** A swapped form's buttons are listed under `appeared:`.
+
+Sonnet 5.5, seven flows × 5 in each prompt, the ten web tasks × 3 lean, main
+run the same day:
+
+| Seven flows | main | fix |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, spread, turns | 19,544, 10%, 7.26 | 19,572, 7%, 7.23 |
+| Lean: dollars per 21 runs, seconds | $0.402, 17.4 | $0.412, 16.6 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, spread, turns | 38,665, 8%, 7.43 | 37,488, 7%, 7.23 |
+| Default: dollars per 21 runs, seconds | $0.630, 16.9 | $0.622, 16.3 |
+
+| Quote wizard (5 runs) | main | fix |
+|---|---:|---:|
+| Lean: tokens ± sd (spread), turns | 21,066 ± 4,529 (21%), 7.6 | 19,198 ± 14 (0%), 7.0 |
+| Default | 41,336 ± 2,806 (7%), 7.8 | 36,437 ± 22 (0%), 7.0 |
+| Runs that stopped before a "Continue" (lean, default) | 1, 4 | 0, 0 |
+
+| Lean, tokens a run ± sd, turns | main | fix |
+|---|---:|---:|
+| Book appointment | 15,535 ± 1,672, 6.2 | 18,820 ± 3,698, 6.8 |
+| Quote wizard | 21,066 ± 4,529, 7.6 | 19,198 ± 14, 7.0 |
+| Sign up and log in | 31,424 ± 255, 11.2 | 31,262 ± 732, 11.0 |
+| Shop checkout | 19,979 ± 2,231, 6.2 | 17,979 ± 429, 6.0 |
+| Helpdesk ticket | 15,702 ± 1,137, 6.8 | 16,225 ± 1,394, 7.0 |
+| Load more | 23,162 ± 1,543, 8.2 | 23,012 ± 484, 8.0 |
+| Archive done | 9,944 ± 1,471, 4.6 | 10,507 ± 1,201, 4.8 |
+
+| Ten web tasks, lean × 3 | main | fix |
+|---|---:|---:|
+| Right | 30/30 | 30/30 |
+| Tokens a run, spread, turns | 4,804, 2%, 2.47 | 4,882, 5%, 2.50 |
+| Dollars per 20 runs | $0.151 | $0.146 |
+
+**Passes the keep rule:** quote wizard spread 0% and 0% (limit 10%), no run
+wrong, lean e2e tokens +0.1% (limit 2%), web +1.6% (limit 3%).
+
+Read with care:
+- Book appointment lean rose 21%. The fix does not change any of its answers
+  (the same steps get answers of the same size in both arms): this time more
+  of the fix arm's runs chose to `read` after opening the page. Five runs
+  move by that much on their own (round 4c's main had 14,966).
+- 0% spread on five runs would be luck by itself; the stronger sign is that
+  none of the ten wizard runs stopped before a button, where 29 of 62 had.
+- Only the wizard's second and third page answers grew (14 and 24
+  characters). A form built without a `<form>` element gets nothing from this.
+
+`npm run check`: 80/80. `npm run bench`: 14/14, 5,290 tokens (main: 5,263).
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to
