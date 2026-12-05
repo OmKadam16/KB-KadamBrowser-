@@ -44,7 +44,7 @@ const MODEL = option("--model", "sonnet");
 const ONLY = option("--only", "alone,playwright,screens,browse").split(",");
 const ARMS = ["none", "alone", "playwright", "screens", "browse"];
 const PICK = option("--tasks", "");
-// --suite web: the ten tasks of rounds 1-2; e2e: round 3's five local flows; all: both.
+// --suite web: the ten tasks of rounds 1-2; e2e: round 3's local flows; all: both; long: D-66's long-text pages.
 const SUITE = option("--suite", "all");
 const REPS = Number(option("--reps", "1"));
 const ROWS = option("--rows", "");
@@ -88,10 +88,19 @@ const TASKS = [
     check: (answer, got) => got.filter((one) => one.app === "wish").length === 1 && got.some((one) => one.app === "wish" && one.fields.title === "The Quiet Orchard") && answer.includes("11.50") },
   { name: "Archive done", e2e: true, prompt: ({ origin }) => `On ${origin}/inbox.html archive every task whose status is Done and leave the others. How many tasks did you archive?`,
     check: (answer, got) => got.filter((one) => one.app === "archive").map((one) => one.fields.id).sort((a, b) => a - b).join() === "1,4,6,8,10,12" && /\b(6|six)\b/i.test(answer) },
-].filter((task) => SUITE === "all" || (SUITE === "e2e") === !!task.e2e).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
+  // D-66: long text, local pages. The facts asked for sit past every default cut.
+  { name: "Long note", long: true, prompt: ({ origin }) => `The form on ${origin}/delivery.html has saved delivery instructions. Do not save or send anything. Quote the instructions in full, word for word.`,
+    check: (answer) => /side gate on Alder Lane/i.test(answer) && /blue bench/i.test(answer) && /No onions/i.test(answer) && /HERON-4821/.test(answer) },
+  { name: "Long comments", long: true, prompt: ({ origin }) => `On ${origin}/comments.html each comment ends with one piece of advice. List the advice of all six commenters.`,
+    check: (answer) => [/nightly rebuild/i, /parser/i, /own disk/i, /(six|6)\b/i, /rollback/i, /measur/i].every((pattern) => pattern.test(answer)) },
+  { name: "Long article", long: true, prompt: ({ origin }) => `Read the whole article on ${origin}/article.html. List the trial town named in each of its eight sections and the reference the final report is filed under.`,
+    check: (answer) => ["Brindlemoor", "Castlereach", "Dunmarrow", "Elverton", "Fallowby", "Gorsehythe", "Harrowgill", "Inchbracken", "LANTERN-7390"].every((word) => answer.includes(word)) },
+].filter((task) => (SUITE === "long") === !!task.long && (SUITE === "all" || SUITE === "long" || (SUITE === "e2e") === !!task.e2e)).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
 const score = (task, answer, got) => typeof task.check === "function" ? task.check(answer, got) : task.check.test(answer) && (task.sent === undefined || task.sent(got));
 
 const SUFFIX = " Use only the tools you have; do not guess from memory. Answer in one short sentence.";
+// D-66: these ask for long text back, so no "one short sentence".
+const LONG_SUFFIX = " Use only the tools you have; do not guess from memory.";
 
 function playwrightCli() {
   if (process.env.PLAYWRIGHT_MCP) return existsSync(process.env.PLAYWRIGHT_MCP) ? process.env.PLAYWRIGHT_MCP : null;
@@ -175,7 +184,7 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     // Every run starts from the same app state: no account, slot or email used by an earlier run.
     site?.reset();
     const seen = site?.received.length ?? 0;
-    const result = await run(task.fixed ? prompt : prompt + SUFFIX, setup, work, mode);
+    const result = await run(task.fixed ? prompt : prompt + (task.long ? LONG_SUFFIX : SUFFIX), setup, work, mode);
     const got = site === null ? [] : site.received.slice(seen);
     const sent = task.sent === undefined ? undefined : task.sent(got);
     const seconds = (Date.now() - started) / 1000;

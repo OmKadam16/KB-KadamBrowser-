@@ -726,14 +726,17 @@ export class BrowseSession {
         const at = parts.findIndex((word) => !word.quoted && word.text === "from");
         if (at !== -1) { from = Number(parts[at + 1]?.text); parts.splice(at, 2); }
         if (parts.length > 0 && !parts.at(-1)!.quoted && parts.at(-1)!.text === "handles") { handles = true; parts.pop(); }
+        let all = false;
+        if (parts.length > 0 && !parts.at(-1)!.quoted && parts.at(-1)!.text === "all") { all = true; parts.pop(); }
         const target = parts.length === 0 ? undefined
           : parts.length > 1 && !parts[0]!.quoted ? `${parts[0]!.text} ${quote(parts.slice(1).map((word) => word.text).join(" "))}`
           : parts[0]!.text;
-        const options: { handles?: boolean; from?: number } = {};
+        const options: { handles?: boolean; from?: number; max?: number } = {};
         if (handles) options.handles = true;
+        if (all) options.max = 40000;
         if (from !== undefined && Number.isFinite(from)) options.from = from;
         // read right after a step of the same call that made things appear: the part around them (a cart drawer, a new form), not the whole main part.
-        if (target === undefined && from === undefined && this.#appeared.length > 0) {
+        if (target === undefined && from === undefined && !all && this.#appeared.length > 0) {
           const around = await this.read(`@${this.#appeared.join(",")}`, options);
           if (!around[0]!.startsWith("nothing here")) return { lines: around, after: await this.#snapshot(), shown: true };
         }
@@ -1096,7 +1099,7 @@ export class BrowseSession {
         break;
       }
       default:
-        return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading"]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
+        return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading" | "a few words"] [all]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
     }
     if (!(await this.#settle(wait))) await this.#learnLive();
     if (asked !== null) prefix = [...prefix, ...this.#missing(asked)];
@@ -1140,7 +1143,8 @@ export class BrowseSession {
     const end = from + result.text.length;
     const head = result.total <= max && from === 0 ? `${result.label}:` : `${result.label}, characters ${from}-${end} of ${result.total}:`;
     const lines = [head, result.text === "" ? "(no text)" : result.text];
-    if (end < result.total) lines.push(`... ${result.total - end} more characters: read${target ? ` ${/^[a-z]\d+$|^(page|main)$/.test(target) ? target : quote(target)}` : ""} from ${end}`);
+    const again = `read${target ? ` ${/^[a-z]\d+$|^(page|main)$/.test(target) ? target : quote(target)}` : ""}`;
+    if (end < result.total) lines.push(`... ${result.total - end} more characters: ${again} from ${end} (${again} all from ${end}: the rest at once)`);
     return lines;
   }
 
