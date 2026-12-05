@@ -128,6 +128,10 @@ field, `s` select, `c` checkbox or radio, `t` tab, `m` menu item, `o` option,
 while it is on the page, and on the next page of the same site a thing with
 the same role and name gets the same handle again.
 
+When a form's fields are swapped in place (the next page of a wizard), its
+buttons are listed with the new fields even if they kept their handles, so the
+answer says how to go on (D-64).
+
 Frames are used like the page: a frame from the same site is listed in place,
 and a frame from another site (a cookie banner, an embedded form) is entered
 and its things get handles too (`frame "SP Consent Message" from

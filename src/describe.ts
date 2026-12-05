@@ -12,6 +12,8 @@ export interface Thing {
   readonly d?: string;
   /** Its row's words, when other things say the same. */
   readonly r?: string;
+  /** The form it is in, for a field or button. */
+  readonly m?: string;
 }
 
 export interface Snapshot {
@@ -44,6 +46,20 @@ function list(handles: readonly string[], things: Readonly<Record<string, Thing>
   const head = handles.slice(0, max - 2).map((handle) => token(handle, things[handle]!));
   const tail = handles.slice(-2).map((handle) => token(handle, things[handle]!));
   return `${head.join(" ")} … +${handles.length - max} more … ${tail.join(" ")}`;
+}
+
+const FIELD = /^[fscr]\d/;
+
+/**
+ * D-64: a form swapped in place (fields gone, new ones there): its buttons that kept their handles
+ * ("Continue" on every page of a wizard), so the answer says how to go on. None for a form with more
+ * than four of them: that is a page wrapped in one form.
+ */
+function formButtons(appeared: readonly string[], gone: readonly string[], before: Snapshot, after: Snapshot): string[] {
+  if (!gone.some((handle) => FIELD.test(handle) && before.things[handle]!.m !== undefined)) return [];
+  const forms = new Set(appeared.filter((handle) => FIELD.test(handle)).map((handle) => after.things[handle]!.m).filter((form): form is string => form !== undefined));
+  const kept = Object.keys(after.things).filter((handle) => /^b\d/.test(handle) && !appeared.includes(handle) && forms.has(after.things[handle]!.m ?? ""));
+  return kept.length <= 4 ? kept : [];
 }
 
 const OPPOSITE: Readonly<Record<string, string>> = {
@@ -85,7 +101,7 @@ export function describeChange(before: Snapshot, after: Snapshot, live: Readonly
   for (const dialog of closed) lines.push(`dialog ${dialog} closed`);
   const appeared = Object.keys(after.things).filter((handle) => before.things[handle] === undefined && !after.dialogs.includes(handle) && !opened.includes(after.things[handle]!.d ?? ""));
   const gone = Object.keys(before.things).filter((handle) => after.things[handle] === undefined && !before.dialogs.includes(handle) && !closed.includes(before.things[handle]!.d ?? ""));
-  if (appeared.length > 0) lines.push(`appeared: ${list(appeared, after.things, 10)}`);
+  if (appeared.length > 0) lines.push(`appeared: ${list([...appeared, ...formButtons(appeared, gone, before, after)], after.things, 10)}`);
   // What went is said short (handle and name), and only the first few: the agent cannot act on it any more.
   if (gone.length > 0) lines.push(`gone: ${gone.slice(0, 4).map((handle) => `${handle} ${quote(before.things[handle]!.n.length > 30 ? before.things[handle]!.n.slice(0, 29) + "…" : before.things[handle]!.n)}`).join(" ")}${gone.length > 4 ? ` +${gone.length - 4} more` : ""}`);
   for (const [handle, now] of Object.entries(after.things)) {

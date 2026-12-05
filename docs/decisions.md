@@ -721,3 +721,66 @@ The aims are estimates from the turn counts, not measurements.
 **Open questions for the user.** Is a word list for committing buttons enough,
 or should a plan stop before every such click? Should stage 0 alone be tried
 before approving the forms?
+
+### D-64 — A form swapped in place: name its buttons too
+
+**Status.** **Kept (2026-12-04): it passed the keep rule below.** Proposed
+before building; the task (make the quote wizard steady) was approved by the
+user, relayed from the main session.
+
+**Cause.** The quote wizard changes its form in place, at one address. Browse
+answers with what changed: the new fields appeared, the old ones are gone. A
+button with the same name as the one before ("Continue", "Back") keeps its
+handle, so it is neither, and the answer for the next page does not say it
+has a button at all:
+
+```text
+> click "Continue"
+appeared: c1 "Comprehensive" [radio] c2 "Third party only" [radio] f7 "Cover start date" c3 "I confirm these details are correct"
+gone: f4 "Registration number" s1 "Make" f5 "Year it was made" f6 "Miles you drive a year"
+```
+
+Of 62 saved quote wizard runs (rounds 3 to 4c, every arm), 33 clicked
+"Continue" on the new page without looking and took 7 turns (one took 8). The
+other 29 stopped first, to `read` or `find "Continue"`:
+
+| The run stopped before "Continue" on | Runs | Turns, mean | Tokens a run: lean, default |
+|---|---:|---:|---:|
+| neither page | 33 | 7.0 | 19,334, 36,332 |
+| the cover page | 21 | 8.2, 8.4 | 23,599, 44,803 |
+| the car and cover pages | 8 (all default) | 10.4 | –, 56,948 |
+
+That is the whole spread: up to the split, browse's answers are the same in
+the long and short runs, and no step failed or was misread.
+
+**Fix.** When a step both takes fields away and brings new ones, the buttons
+of the form the new fields are in are listed with them, under `appeared:`,
+even if their handles are old:
+
+```text
+appeared: c1 "Comprehensive" [radio] … c3 "I confirm these details are correct" b2 "Back" b1 "Continue"
+```
+
+Only fields and buttons inside a `<form>` count, and nothing is added when
+the form has more than 4 such buttons (a page wrapped in one big form). A
+field that merely shows up (nothing gone) adds nothing. About 8 tokens on
+each such answer; nothing on any other, and nothing in the tool description.
+
+**Not chosen.** A sentence in the tool description (costs every request, and
+asks Claude to guess a button). The new page's whole outline (hundreds of
+tokens each time). Marking every re-made button on the page (noisy on pages
+that redraw themselves).
+
+**Keep rule, written before measuring.** Against main run the same day,
+Sonnet 5.5, the seven e2e flows × 5 in each prompt and the ten web tasks × 3
+lean: the quote wizard's spread is 10% or less in each prompt; no task has
+fewer runs right; lean e2e tokens rise at most 2%; web tokens rise at most
+3%. Otherwise the fix is dropped and this record stays. Five runs are few for
+a spread, so the count of runs that stop before a button is reported too.
+
+**Result.** Against main run the same day, every run right in both (65 each):
+the quote wizard's spread went from 21% to 0% lean and from 7% to 0% default,
+all ten runs took 7 turns, and none stopped before a "Continue" (main: 1 of 5
+lean, 4 of 5 default). Lean e2e tokens a run 19,544 → 19,572 (+0.1%); web
+tasks 4,804 → 4,882 (+1.6%). Only the wizard's second and third page answers
+grew, by 14 and 24 characters. Numbers in `bench/notes.md`.
