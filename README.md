@@ -81,6 +81,10 @@ args = ["/full/path/to/kadam-browse/dist/cli.js"]
 - `--headless`: no window (for tests and CI). `KADAM_BROWSE_HEADLESS=1` does
   the same.
 - `--profile <folder>`: use another profile folder.
+- `--idle-minutes <n>` (or `KADAM_BROWSE_IDLE_MINUTES`): close browse's own
+  Chrome after n quiet minutes. The default is 10 headless and 30 with a window;
+  0 means never. The next call opens a new one and says so. It also closes when
+  the client disconnects. With `--attach`, your Chrome is never closed (D-67).
 - `--no-warm` (or `KADAM_BROWSE_WARM=0`): start Chrome at the first call. By
   default Chrome starts as soon as the server does, while the model is still
   writing its first call, so that call does not wait 0.5–2.5 seconds for it.
@@ -275,6 +279,10 @@ three-step signup with a file upload, served from `test/fixtures` on this
 machine, and the upload page of the-internet.herokuapp.com. For the local
 forms an answer counts as right only if the server received the right fields
 and file.
+
+Run one benchmark at a time: a lock refuses a second one. It runs headless, at
+low priority, with a pause between runs, and ends everything each run started.
+`node bench/clean.mjs` stops anything a killed benchmark left behind (D-67).
 
 `--suite e2e` runs the seven whole tasks instead (`--suite all` runs both).
 Their apps are in `test/fixtures` with the server in `test/apps.mjs`; each run

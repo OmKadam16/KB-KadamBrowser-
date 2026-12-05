@@ -838,3 +838,31 @@ mostly "Helpdesk ticket" (+18%, 7.4 turns against 6.4), where Claude chose
 different steps at the "Assign to" list. Nothing on that page is cut, and main
 also took 7 turns in 2 of its 5 runs. Without that task the rise is 1.4%.
 Numbers in `bench/notes.md`.
+
+### D-67 — browse's Chrome does not stay open, and the benchmark is gentle
+
+**Cause.** A laptop with 8 GB of memory stalled while two benchmarks ran side
+by side. A server also kept its Chrome open for as long as it ran, used or not,
+and could leave it behind when it was killed or its client went away.
+
+**browse.** Its own Chrome now closes when the client disconnects, when the
+server gets SIGINT, SIGTERM or SIGHUP, and after a quiet spell
+(`--idle-minutes`: 10 headless, 30 with a window, 0 never). The next call
+opens a new window and says that earlier pages are gone. A window several
+sessions use closes when the last one leaves. A window left by a killed server
+is taken over by the next one and closed when that one leaves. Chrome you use
+with `--attach`, and a window browse did not start, are never closed.
+
+**Costs.** Cookies that last only for a browser session are lost on close. With
+a window, if tabs changed during the quiet spell (someone is using it by hand),
+it waits another spell; work that changes no tab is not seen.
+
+**Benchmark.** One at a time (a lock), lower priority, headless, 3 seconds
+between runs. Each run gets its own process group and folder; after it, and
+when the bench is stopped, everything in either is ended and checked to be gone.
+A small watchdog does the same if the bench is killed outright, and the next
+bench or `node bench/clean.mjs` clears what is left. Only processes of the
+run's group or naming its folder are ended, never your own Chrome.
+
+**Not chosen.** Ending Chrome by name (would reach yours). No idle limit with a
+window (the case that stays open longest).

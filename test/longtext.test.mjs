@@ -20,7 +20,7 @@ before(async () => {
 
 after(async () => {
   if (skip) return;
-  session.close();
+  await session.close();
   await site.stop();
   removeProfile(profile);
 });
