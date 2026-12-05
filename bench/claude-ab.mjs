@@ -48,7 +48,7 @@ const MODEL = option("--model", "sonnet");
 const ONLY = option("--only", "alone,playwright,screens,browse").split(",");
 const ARMS = ["none", "alone", "playwright", "screens", "browse"];
 const PICK = option("--tasks", "");
-// --suite web: the ten tasks of rounds 1-2; e2e: round 3's local flows; all: both; long: D-66's long-text pages.
+// --suite web: the ten tasks of rounds 1-2; e2e: round 3's local flows; all: both; long: D-66's long-text pages; clicks: D-68's pages.
 const SUITE = option("--suite", "all");
 const REPS = Number(option("--reps", "1"));
 const ROWS = option("--rows", "");
@@ -100,7 +100,12 @@ const TASKS = [
     check: (answer) => [/nightly rebuild/i, /parser/i, /own disk/i, /(six|6)\b/i, /rollback/i, /measur/i].every((pattern) => pattern.test(answer)) },
   { name: "Long article", long: true, prompt: ({ origin }) => `Read the whole article on ${origin}/article.html. List the trial town named in each of its eight sections and the reference the final report is filed under.`,
     check: (answer) => ["Brindlemoor", "Castlereach", "Dunmarrow", "Elverton", "Fallowby", "Gorsehythe", "Harrowgill", "Inchbracken", "LANTERN-7390"].every((word) => answer.includes(word)) },
-].filter((task) => (SUITE === "long") === !!task.long && (SUITE === "all" || SUITE === "long" || (SUITE === "e2e") === !!task.e2e)).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
+  // D-68: clicks among many matches and under covers, local pages.
+  { name: "Package among tags", clicks: true, prompt: ({ origin }) => `On ${origin}/packages.html open the package named tilt from the search results. Which version is it?`, check: /3\.8\.2/ },
+  { name: "Under suggestions", clicks: true, prompt: ({ origin }) => `On ${origin}/covered.html search the seeds for "beans" (type it and press Enter), then open "Scarlet runner". How far apart should they be sown?`, check: /20 ?(cm|centimet)/i },
+  { name: "Under a banner", clicks: true, prompt: ({ origin }) => `On ${origin}/covered.html?cover=news open "Scarlet runner". Do not subscribe to anything. How far apart should they be sown?`, check: /20 ?(cm|centimet)/i },
+  { name: "Heading as title", clicks: true, prompt: ({ origin }) => `Open ${origin}/titled.html. What is the main heading of the page, and what is the garden kept for?`, check: /Quiet Garden[\s\S]*documentation|documentation[\s\S]*Quiet Garden/i },
+].filter((task) => (SUITE === "long") === !!task.long && (SUITE === "clicks") === !!task.clicks && (SUITE === "all" || SUITE === "long" || SUITE === "clicks" || (SUITE === "e2e") === !!task.e2e)).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
 const score = (task, answer, got) => typeof task.check === "function" ? task.check(answer, got) : task.check.test(answer) && (task.sent === undefined || task.sent(got));
 
 const SUFFIX = " Use only the tools you have; do not guess from memory. Answer in one short sentence.";
