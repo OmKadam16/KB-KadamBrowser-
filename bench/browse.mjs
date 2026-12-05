@@ -23,6 +23,9 @@ import { chromium } from "@playwright/test";
 import { findChrome } from "../dist/cdp.js";
 import { TOOLS } from "../dist/server.js";
 import { BrowseSession } from "../dist/session.js";
+import { serveFixtures } from "../test/helpers.mjs";
+
+import { describe, unsafeClicks, unsafeSteps } from "./guard.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -44,6 +47,10 @@ const ACTION = 60;
 // Each call is one `browse` tool call: what an agent sends in one turn. A call
 // may be a function of the answers so far, for a handle the agent only learns
 // from an earlier answer. `expect` checks that the task got its answer.
+//
+// A task on a real site only reads: bench/guard.mjs stops the run if one clicks
+// anything that submits, accepts, signs up, buys or posts. What needs such a
+// click runs on a local page (`local: true`, {origin} in its calls).
 const lastHandle = (answers, kind = "l") => (answers.at(-1).match(new RegExp(`\\b${kind}\\d+\\b`, "g")) ?? [`${kind}1`])[0];
 const TASKS = [
   {
@@ -82,9 +89,9 @@ const TASKS = [
     expect: /checked/,
   },
   {
-    name: "httpbin: fill and send an order form",
-    calls: ['open https://httpbin.org/forms/post; type "Customer name:" "Ada"; click "Medium"; click "Onion"; click "Submit order"; find "custname"'],
-    expect: /Ada/,
+    name: "httpbin: fill an order form (not sent)",
+    calls: ['open https://httpbin.org/forms/post; type "Customer name:" "Ada"; click "Medium"; click "Onion"; outline'],
+    expect: /="Ada"/,
   },
   {
     name: "the-internet: wait for text that loads late",
@@ -97,9 +104,10 @@ const TASKS = [
     expect: /="Option 2"[\s\S]*checked/,
   },
   {
-    name: "the-internet: a confirm box",
-    calls: ['open https://the-internet.herokuapp.com/javascript_alerts; accept; click "Click for JS Confirm"'],
-    expect: /You clicked: Ok/,
+    name: "A confirm box (local page)",
+    local: true,
+    calls: ['open {origin}/confirm.html; accept; click "Remove the draft"'],
+    expect: /Draft removed/,
   },
   {
     name: "the-internet: a rich text editor in a frame",
@@ -107,9 +115,15 @@ const TASKS = [
     expect: /frame "Rich Text Area": f\d+/,
   },
   {
-    name: "BBC News: a cookie dialog in a frame from another site, then the top story",
-    calls: ["open https://www.bbc.com/news", 'click "Accept and Continue"'],
-    expect: /dialog d\d+ closed/,
+    name: "A cookie box in a frame from another site: refuse it, open the story (local page)",
+    local: true,
+    calls: ["open {origin}/consent-frame.html", 'click "Reject all"; click "Harbour reopens after repairs"'],
+    expect: /closed[\s\S]*Boats were back/,
+  },
+  {
+    name: "BBC News: the front page, read only",
+    calls: ['open https://www.bbc.com/news; find "News"'],
+    expect: /News/,
   },
   {
     name: "OpenStreetMap (a canvas): look, then click on the map",
@@ -117,6 +131,8 @@ const TASKS = [
     expect: /picture of the window/,
   },
 ];
+
+class Unsafe extends Error {}
 
 const VIEWS = /^(read|find|look|outline|tabs|accept)\b/i;
 
@@ -130,9 +146,9 @@ async function ariaTokens(browser) {
   }
 }
 
-async function runTask(task, chrome) {
+async function runTask(task, chrome, origin) {
   const profile = mkdtempSync(join(tmpdir(), "kadam-browse-bench-"));
-  const session = new BrowseSession({ chrome, profile, headless: true });
+  const session = new BrowseSession({ chrome, profile, headless: true, recordClicks: true });
   const rows = [];
   const answers = [];
   let browser = null;
@@ -144,7 +160,8 @@ async function runTask(task, chrome) {
   };
   try {
     for (const call of task.calls) {
-      const steps = typeof call === "function" ? call(answers) : call;
+      const steps = (typeof call === "function" ? call(answers) : call).replaceAll("{origin}", origin);
+      if (!task.local && unsafeSteps(steps).length > 0) throw new Unsafe(`${task.name}: not sent to a real site: ${unsafeSteps(steps).join("; ")}`);
       let actions = 0;
       let aria = 0;
       let screenshot = 0;
@@ -156,6 +173,8 @@ async function runTask(task, chrome) {
         aria += (await ariaTokens(browser)) + ACTION;
         screenshot += SCREENSHOT + ACTION;
       });
+      const unsafe = unsafeClicks(session.clicks);
+      if (unsafe.length > 0) throw new Unsafe(`${task.name}: clicked on a real site: ${describe(unsafe)}`);
       const output = result.lines.join("\n");
       // Text the agent reads (read, find) costs a screenshot agent the same text.
       for (const [index, line] of result.lines.entries()) {
@@ -167,7 +186,10 @@ async function runTask(task, chrome) {
       const image = result.images.reduce((sum, picture) => sum + Math.round((picture.width * picture.height) / 750), 0);
       answers.push(output);
       const browse = estimate(JSON.stringify({ name: "browse", arguments: { steps } })) + estimate(output) + image;
-      rows.push({ steps, output, actions, browse, aria, screenshot, failed: result.failed });
+      // The local server's port changes from run to run; the results file should not.
+      const port = new URL(origin).port;
+      const steady = (text) => text.replaceAll(origin, "{local}").replaceAll(`localhost:${port}`, "{local, other name}");
+      rows.push({ steps: steady(steps), output: steady(output), actions, browse, aria, screenshot, failed: result.failed });
     }
   } finally {
     if (browser !== null) await browser.close().catch(() => {});
@@ -184,15 +206,18 @@ if (chrome === null) {
   process.exit(1);
 }
 
+const site = await serveFixtures();
 const results = [];
 for (const task of TASKS) {
   process.stderr.write(`${task.name} ... `);
   try {
-    const result = await runTask(task, chrome);
+    const result = await runTask(task, chrome, site.origin);
     results.push(result);
     const sum = (key) => result.rows.reduce((total, row) => total + row[key], 0);
     process.stderr.write(`${result.done ? "done" : "NOT DONE"}: browse ${sum("browse")}, tree ${sum("aria")}, screenshots ${sum("screenshot")} (${result.seconds}s)\n`);
   } catch (error) {
+    // A task that broke the read-only rule fails the whole benchmark.
+    if (error instanceof Unsafe) { console.error(`\n${error.message}`); process.exit(1); }
     process.stderr.write(`failed: ${error instanceof Error ? error.message : String(error)}\n`);
     results.push({ name: task.name, rows: [], seconds: 0, done: false, error: String(error) });
   }
@@ -208,6 +233,8 @@ const total = { browse: sum(all, "browse"), aria: sum(all, "aria"), screenshot: 
 
 const lines = [
   "# Kadam browse: token cost on real sites",
+  "",
+  "On real sites the tasks only read; what needs a click that submits or accepts runs on a local page. Totals before 2026-12-05 had two such tasks on real sites and are not comparable for them.",
   "",
   `Generated by \`npm run bench\` on ${new Date().toISOString().slice(0, 10)}, headless Chrome at 1280×800. ${results.filter((result) => result.done).length} of ${results.length} tasks got their answer.`,
   "",

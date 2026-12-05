@@ -548,6 +548,16 @@ out of the web tasks.
 | Heading as title, lean | 3,419 (2.0) | 3,423 (2.0) |
 | Heading as title, default | 8,347 (2.0) | 8,349 (2.0) |
 
+## Read only on real sites (2026-12-05)
+
+`npm run bench` had been sending httpbin's order form and pressing "Accept and
+Continue" on BBC News; the model benchmark uploaded a file to
+the-internet.herokuapp.com. Now the form is filled and not sent, the confirm box,
+the cookie box in a frame from another site (refused) and the upload run on local
+pages, BBC News is only read, and `bench/guard.mjs` fails a run that clicks such
+a thing on a real site. Token totals for these tasks are not comparable with
+earlier ones.
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to

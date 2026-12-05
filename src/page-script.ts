@@ -920,6 +920,21 @@ function contains(outer, inner) {
   return false;
 }
 
+/** The name of what a handle is about to click, for the benchmark's read-only check. */
+K.nameFor = (handle) => {
+  const el = element(handle);
+  return el === null ? "gone" : String(nameOf(el, handle[0]) || "");
+};
+
+/** The same for a click at a place in the window: the button or link there, or nothing (a map, a canvas). */
+K.nameAt = (x, y) => {
+  for (let at = deepPoint(x, y); at; at = above(at)) {
+    const kind = kindOf(at);
+    if (kind) return String(nameOf(at, kind) || "");
+  }
+  return "";
+};
+
 /** Scrolls it into view; the middle of its box, or why it cannot be used. */
 K.point = (handle) => {
   let el = element(handle);

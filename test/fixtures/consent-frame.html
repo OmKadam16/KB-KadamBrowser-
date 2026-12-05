@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Local news</title></head>
+<body>
+<main>
+<h1>Local news</h1>
+<ul><li><a href="/story.html">Harbour reopens after repairs</a></li><li><a href="/story.html?n=2">Library keeps longer hours</a></li></ul>
+</main>
+<div id="box" role="dialog" aria-label="Your privacy" style="position:fixed;inset:0;background:#fff">
+<iframe id="consent" title="Privacy choices" width="600" height="300"></iframe>
+</div>
+<script>
+  // The same server under another host name: a frame from another site.
+  document.getElementById("consent").src = "http://localhost:" + location.port + "/consent-inner.html";
+  addEventListener("message", (event) => { if (event.data === "refused") document.getElementById("box").remove(); });
+</script>
+</body></html>
