@@ -945,7 +945,7 @@ window (the case that stays open longest).
 
 ### D-68 — Clicks: the title link among many, and what to do about a cover
 
-**Status:** proposed 2026-12-05, asked for by the user after the day's runs.
+**Status:** built; the keep rule was met on 2026-12-05. Asked for by the user after the day's runs.
 
 **Problems and causes.**
 
@@ -992,3 +992,19 @@ the title): the new fixtures pass (tests, and every run of the new tasks right);
 no task has fewer runs right; tokens a run rise at most 3% in each prompt, for
 the end-to-end tasks and for the web tasks. Otherwise the change is dropped and
 this record stays.
+
+**Result.** Against main run the same day, one run at a time, 400 task runs,
+none failed, every one right in both builds. The web set was nine tasks, not
+ten: "File upload" sends a file to an outside site and was left out. The new
+click tasks were already right on main, after more steps: with the change they
+cost 38% fewer tokens in each prompt (under the suggestions −67%, under the
+banner about −35%). End-to-end tokens a run: lean +1.3%, default −2.7%. Web
+tasks: lean +0.9%, default +0.1%. All conditions met.
+
+One task each rose more than 3% by itself in the lean prompt: "Shop checkout"
+(+7.7%; in two runs Claude opened the cart's address, saw it empty and added
+the lamp again) and "Python docs" (+8.1%; one run took an extra page). Numbers
+in `bench/notes.md`.
+
+On npm's live search page, read only (hover): `took l12, the title link of 17
+that say "zod"`. npm then showed a human check, and the look stopped there.
