@@ -860,3 +860,85 @@ connectors itself, so there they are turned off in the app.
 **Look again if** a user's MCP tokens come mostly from servers they configure
 themselves, or if a router that signs in to remote servers (OAuth) and replaces
 connectors is wanted. That is a much larger design and needs its own record.
+
+### D-66 — Long text: say what was cut, and give all of it when asked
+
+**Status:** built; the keep rule was met on 2026-12-04. Asked for by the user after three real runs.
+
+**Problem.** Seen in those runs (Sonnet, only browse):
+
+1. A long "delivery instructions" value on a form read back as `"Ring the bell
+   twice and leave it at the…"`. Field values are cut at 40 characters
+   everywhere, `read` included, so no step could confirm the whole value.
+2. Hacker News comments, read with `find`, were cut at 200 characters. The
+   line gave no way to get the rest.
+3. A 22,785-character article was read to about 2,000. `read` gives 2,000
+   characters a part (D-57, to keep answers cheap), and the only way on was
+   `read from 2000`, one part a step: eleven parts.
+
+The limits exist to keep default answers short, and they stay.
+
+**Decision.**
+
+- **Say how much is missing.** A cut field value ends `…+23` (23 more
+  characters), and so does a cut `find` line.
+- **`read` shows field values whole**, up to 500 characters. `read f5` on a
+  field gives its whole value, line breaks kept, in parts like any long text.
+  Outlines and change lines stay at 40. Passwords, codes and payment fields
+  stay `•••`.
+- **`read "a few words"`** gives the whole block of text that says them (a
+  comment, a paragraph, a cell) when no heading says them.
+- **`read all`** (`read page all`, `read "Heading" all`, `read all from 2000`)
+  gives up to 40,000 characters at once. The line under a cut read names it.
+- The tool description and instructions do not change.
+
+**Not done:** longer `find` lines or values by default (every answer would pay);
+a new step for "the rest"; names of links and buttons, which stay short.
+
+**Keep rule, written before measuring.** Against main run the same day, Sonnet
+5.5, five runs each, lean and default prompts: three new local tasks (a long
+textarea, long comments, a long article) get the full text in every run; no
+task has fewer runs right; lean tokens on the existing end-to-end tasks rise at
+most 3%; tokens on the ten web tasks rise at most 3%. Otherwise the change is
+dropped and this record stays.
+
+**Result.** Against main run the same evening, one run at a time, 440 runs, none
+failed. The web set was nine tasks, not ten: "File upload" sends a file to an
+outside site and was left out. The long note was right 0 of 10 times on main and
+10 of 10 with the change; the long comments and article were right every time in
+both. No task had fewer runs right. Lean end-to-end tokens a run 18,975 →
+19,044 (+0.4%); web tasks −2.5% lean and −1.9% default. All four conditions met.
+
+Outside the rule: default end-to-end tokens rose 3.4% (36,584 → 37,827),
+mostly "Helpdesk ticket" (+18%, 7.4 turns against 6.4), where Claude chose
+different steps at the "Assign to" list. Nothing on that page is cut, and main
+also took 7 turns in 2 of its 5 runs. Without that task the rise is 1.4%.
+Numbers in `bench/notes.md`.
+
+### D-67 — browse's Chrome does not stay open, and the benchmark is gentle
+
+**Cause.** A laptop with 8 GB of memory stalled while two benchmarks ran side
+by side. A server also kept its Chrome open for as long as it ran, used or not,
+and could leave it behind when it was killed or its client went away.
+
+**browse.** Its own Chrome now closes when the client disconnects, when the
+server gets SIGINT, SIGTERM or SIGHUP, and after a quiet spell
+(`--idle-minutes`: 10 headless, 30 with a window, 0 never). The next call
+opens a new window and says that earlier pages are gone. A window several
+sessions use closes when the last one leaves. A window left by a killed server
+is taken over by the next one and closed when that one leaves. Chrome you use
+with `--attach`, and a window browse did not start, are never closed.
+
+**Costs.** Cookies that last only for a browser session are lost on close. With
+a window, if tabs changed during the quiet spell (someone is using it by hand),
+it waits another spell; work that changes no tab is not seen.
+
+**Benchmark.** One at a time (a lock), lower priority, headless, 3 seconds
+between runs. Each run gets its own process group and folder; after it, and
+when the bench is stopped, everything in either is ended and checked to be gone.
+A small watchdog does the same if the bench is killed outright, and the next
+bench or `node bench/clean.mjs` clears what is left. Only processes of the
+run's group or naming its folder are ended, never your own Chrome.
+
+**Not chosen.** Ending Chrome by name (would reach yours). No idle limit with a
+window (the case that stays open longest).

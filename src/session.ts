@@ -29,6 +29,8 @@ export interface SessionOptions {
   readonly maxLines?: number;
   /** D-61: type test passwords and test cards, only on pages of a local development host (isTestSite). Off by default. */
   readonly testSites?: boolean;
+  /** D-67: close browse's own Chrome after this many minutes with no call; 0 or none: never. Not the user's Chrome. */
+  readonly idleMinutes?: number;
 }
 
 /** D-61: localhost, 127.0.0.1, [::1], *.localhost or *.test over http(s), by the exact host of the address. */
@@ -118,6 +120,14 @@ export class BrowseSession {
   /** The window starting in the background (warm), so the first call need not wait for it. */
   #starting: Promise<void> | null = null;
   #closed = false;
+  /** D-67: the idle clock, the calls running, the window closing for idleness, and what to say next call. */
+  #idle: ReturnType<typeof setTimeout> | undefined;
+  #running = 0;
+  #sleeping: Promise<void> | null = null;
+  #slept = false;
+  #tabsSeen = "";
+  /** Set by stop(): no new window after it. */
+  #stopping = false;
   /** How long each part of the last call took, in ms (for KADAM_BROWSE_TRACE and the benchmark). */
   timings: Record<string, number> = {};
   /** True while a step that is not the call's last one runs. */
@@ -164,7 +174,48 @@ export class BrowseSession {
     if (this.#options.attach !== undefined || this.#chrome !== null || this.#starting !== null) return;
     // A visible window would pop up before the agent asked for anything: start Chrome with no window
     // (the first call opens one). Headless, the tab is made ready too.
-    this.#starting = this.#start(!this.#options.headless).catch(() => { this.#chrome?.close(); this.#chrome = null; this.#page = null; });
+    this.#starting = this.#start(!this.#options.headless).catch(() => { void this.#chrome?.close(); this.#chrome = null; this.#page = null; }).then(() => this.#arm());
+  }
+
+  /** D-67: starts the idle clock. It never holds the process open. */
+  #arm(): void {
+    clearTimeout(this.#idle);
+    const minutes = this.#options.idleMinutes ?? 0;
+    if (minutes <= 0 || this.#running > 0 || this.#chrome === null || this.#chrome.attached) return;
+    void this.#tabList().then((tabs) => { this.#tabsSeen = tabs; });
+    this.#idle = setTimeout(() => { void this.#rest(); }, minutes * 60000);
+    this.#idle.unref();
+  }
+
+  async #tabList(): Promise<string> {
+    return this.#chrome?.tabs().then((tabs) => tabs.map((tab) => `${tab.id} ${tab.url} ${tab.title}`).sort().join("\n"), () => "") ?? "";
+  }
+
+  /** Closes the idle window. A visible window whose tabs changed is being used by hand: wait again. */
+  async #rest(): Promise<void> {
+    const chrome = this.#chrome;
+    if (this.#running > 0 || chrome === null || chrome.attached) return;
+    if (!this.#options.headless) {
+      const now = await this.#tabList();
+      if (this.#running > 0) return;
+      if (now !== this.#tabsSeen) { this.#arm(); return; }
+    }
+    this.#sleeping = this.#drop().finally(() => { this.#sleeping = null; });
+    this.#slept = true;
+  }
+
+  /** Forgets the window and closes it (unless another session uses it). */
+  async #drop(): Promise<void> {
+    const chrome = this.#chrome;
+    this.#page?.close();
+    this.#page = null;
+    this.#chrome = null;
+    this.#tab = "";
+    this.#last = null;
+    this.#frames.clear();
+    this.#live.clear();
+    this.#liveDoc = "";
+    await chrome?.close();
   }
 
   async #start(windowless = false): Promise<void> {
@@ -176,7 +227,7 @@ export class BrowseSession {
     }
     const chrome = await BrowseChrome.start({ chrome: this.#options.chrome, profile: this.#options.profile, headless: this.#options.headless, windowless });
     this.#chrome = chrome;
-    if (this.#closed) { chrome.close(); this.#chrome = null; return; }
+    if (this.#stopping) { this.#chrome = null; await chrome.close(); return; }
     try {
       const browser = await chrome.browser();
       await browser.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true });
@@ -190,6 +241,10 @@ export class BrowseSession {
   }
 
   async #ensure(): Promise<PageLink> {
+    if (this.#sleeping !== null) await this.#sleeping;
+    // A window that is gone (closed by hand, or by another session) is replaced by a new one.
+    if (this.#chrome instanceof BrowseChrome && (this.#page === null || this.#page.closed) && this.#starting === null && !(await this.#chrome.answers())) await this.#drop();
+    if (this.#stopping) throw new Error("browse is shutting down");
     if (this.#starting !== null) {
       const starting = this.#starting;
       await this.#timed("chrome", () => starting);
@@ -513,6 +568,22 @@ export class BrowseSession {
 
   /** `browse_do`: runs the steps; each answers with what changed. `afterStep` is for the benchmark. */
   async run(text: string, afterStep?: (step: string) => Promise<void>): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
+    clearTimeout(this.#idle);
+    this.#running += 1;
+    try {
+      const result = await this.#steps(text, afterStep);
+      if (this.#slept) {
+        this.#slept = false;
+        result.lines.unshift("(the window had been closed after a quiet spell; this is a new one, and pages open before are gone)");
+      }
+      return result;
+    } finally {
+      this.#running -= 1;
+      this.#arm();
+    }
+  }
+
+  async #steps(text: string, afterStep?: (step: string) => Promise<void>): Promise<{ lines: string[]; failed: boolean; images: Picture[] }> {
     this.timings = {};
     await this.#ensure();
     const steps = splitSteps(text);
@@ -726,14 +797,17 @@ export class BrowseSession {
         const at = parts.findIndex((word) => !word.quoted && word.text === "from");
         if (at !== -1) { from = Number(parts[at + 1]?.text); parts.splice(at, 2); }
         if (parts.length > 0 && !parts.at(-1)!.quoted && parts.at(-1)!.text === "handles") { handles = true; parts.pop(); }
+        let all = false;
+        if (parts.length > 0 && !parts.at(-1)!.quoted && parts.at(-1)!.text === "all") { all = true; parts.pop(); }
         const target = parts.length === 0 ? undefined
           : parts.length > 1 && !parts[0]!.quoted ? `${parts[0]!.text} ${quote(parts.slice(1).map((word) => word.text).join(" "))}`
           : parts[0]!.text;
-        const options: { handles?: boolean; from?: number } = {};
+        const options: { handles?: boolean; from?: number; max?: number } = {};
         if (handles) options.handles = true;
+        if (all) options.max = 40000;
         if (from !== undefined && Number.isFinite(from)) options.from = from;
         // read right after a step of the same call that made things appear: the part around them (a cart drawer, a new form), not the whole main part.
-        if (target === undefined && from === undefined && this.#appeared.length > 0) {
+        if (target === undefined && from === undefined && !all && this.#appeared.length > 0) {
           const around = await this.read(`@${this.#appeared.join(",")}`, options);
           if (!around[0]!.startsWith("nothing here")) return { lines: around, after: await this.#snapshot(), shown: true };
         }
@@ -1096,7 +1170,7 @@ export class BrowseSession {
         break;
       }
       default:
-        return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading"]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
+        return { lines: [`unknown step ${quote(verb)}; steps: open URL; click b3 | click "words" [in "row" | under "Heading"]; double click; right click; type f1 "text" | type "text"; press Enter; select s1 "Option"; check c2; uncheck c2; hover l2; drag b3 to b7; upload "/path/file" (a file the user named); scroll down; back; forward; reload; wait 2; wait for "words" [gone]; accept ["prompt text"]; find "words"; read ["Heading" | "a few words"] [all]; outline; look; click at x y; resize 375 812; console; requests; tabs; tab 2; new tab URL; close tab 2`] };
     }
     if (!(await this.#settle(wait))) await this.#learnLive();
     if (asked !== null) prefix = [...prefix, ...this.#missing(asked)];
@@ -1140,7 +1214,8 @@ export class BrowseSession {
     const end = from + result.text.length;
     const head = result.total <= max && from === 0 ? `${result.label}:` : `${result.label}, characters ${from}-${end} of ${result.total}:`;
     const lines = [head, result.text === "" ? "(no text)" : result.text];
-    if (end < result.total) lines.push(`... ${result.total - end} more characters: read${target ? ` ${/^[a-z]\d+$|^(page|main)$/.test(target) ? target : quote(target)}` : ""} from ${end}`);
+    const again = `read${target ? ` ${/^[a-z]\d+$|^(page|main)$/.test(target) ? target : quote(target)}` : ""}`;
+    if (end < result.total) lines.push(`... ${result.total - end} more characters: ${again} from ${end} (${again} all from ${end}: the rest at once)`);
     return lines;
   }
 
@@ -1220,18 +1295,22 @@ export class BrowseSession {
     return listed;
   }
 
-  /** Closes the window, waiting first for one still starting (so no Chrome is left behind). */
+  /** Closes the window, waiting first for one still starting (so no Chrome is left behind) and until it is gone. */
   async stop(): Promise<void> {
     this.#closed = true;
+    this.#stopping = true;
     if (this.#starting !== null) await this.#starting.catch(() => undefined);
-    this.close();
+    if (this.#sleeping !== null) await this.#sleeping;
+    await this.close();
   }
 
-  close(): void {
+  close(): Promise<void> {
     this.#closed = true;
+    clearTimeout(this.#idle);
     this.#page?.close();
     this.#page = null;
-    this.#chrome?.close();
+    const closing = this.#chrome?.close();
     this.#chrome = null;
+    return Promise.resolve(closing);
   }
 }

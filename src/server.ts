@@ -102,6 +102,9 @@ export async function serve(options: SessionOptions & { warm?: boolean }): Promi
   const stop = (): void => { void server.close().finally(() => process.exit(0)); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  process.on("SIGHUP", stop);
+  // The client is gone and an answer cannot be written: close the window instead of crashing past it (D-67).
+  process.stdout.on("error", stop);
   lines.on("line", (line) => {
     if (line.trim() === "") return;
     // One browser: calls run one at a time, in order.
@@ -118,6 +121,7 @@ export async function serve(options: SessionOptions & { warm?: boolean }): Promi
     });
   });
   await new Promise<void>((done) => lines.on("close", () => done()));
-  await queue;
+  // The client disconnected. A call still running (a long wait) gets two seconds; then the window closes.
+  await Promise.race([queue, new Promise((done) => setTimeout(done, 2000))]);
   await server.close();
 }

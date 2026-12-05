@@ -23,17 +23,21 @@
 //
 // Needs `claude` signed in (claude auth login). Playwright's MCP is used only
 // if it is already on disk (an npx cache, or PLAYWRIGHT_MCP=/path/to/cli.js);
-// nothing is downloaded. Results go to bench/CLAUDE-AB.md. Arms can run at the
-// same time with --rows, then be put together with --report.
+// nothing is downloaded. Results go to bench/CLAUDE-AB.md. Run arms one after
+// another with --rows, then put them together with --report.
+//
+// D-67, gentle on the machine: one bench at a time, at low priority, headless, with
+// a pause between runs (--pause seconds, default 3). After every run, and when the
+// bench is stopped or killed, everything the run started is ended (bench/clean.mjs).
 
-import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, setPriority, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findChrome } from "../dist/cdp.js";
 import { serveFixtures } from "../test/helpers.mjs";
+import { PREFIX, lock, start, stop, watchdog } from "./clean.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "..", "dist", "cli.js");
@@ -44,13 +48,14 @@ const MODEL = option("--model", "sonnet");
 const ONLY = option("--only", "alone,playwright,screens,browse").split(",");
 const ARMS = ["none", "alone", "playwright", "screens", "browse"];
 const PICK = option("--tasks", "");
-// --suite web: the ten tasks of rounds 1-2; e2e: round 3's five local flows; all: both.
+// --suite web: the ten tasks of rounds 1-2; e2e: round 3's local flows; all: both; long: D-66's long-text pages.
 const SUITE = option("--suite", "all");
 const REPS = Number(option("--reps", "1"));
 const ROWS = option("--rows", "");
 const REPORT = option("--report", "");
 const PROMPTS = option("--prompt", "default") === "both" ? ["default", "lean"] : [option("--prompt", "default")];
 const AS = option("--as", "");
+const PAUSE = Number(option("--pause", "3"));
 const BROWSE_CLI = option("--browse-cli", CLI);
 // Extra launch options for browse (round 3: --test-sites, D-61).
 const BROWSE_ARGS = option("--browse-args", "").split(" ").filter(Boolean);
@@ -88,10 +93,19 @@ const TASKS = [
     check: (answer, got) => got.filter((one) => one.app === "wish").length === 1 && got.some((one) => one.app === "wish" && one.fields.title === "The Quiet Orchard") && answer.includes("11.50") },
   { name: "Archive done", e2e: true, prompt: ({ origin }) => `On ${origin}/inbox.html archive every task whose status is Done and leave the others. How many tasks did you archive?`,
     check: (answer, got) => got.filter((one) => one.app === "archive").map((one) => one.fields.id).sort((a, b) => a - b).join() === "1,4,6,8,10,12" && /\b(6|six)\b/i.test(answer) },
-].filter((task) => SUITE === "all" || (SUITE === "e2e") === !!task.e2e).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
+  // D-66: long text, local pages. The facts asked for sit past every default cut.
+  { name: "Long note", long: true, prompt: ({ origin }) => `The form on ${origin}/delivery.html has saved delivery instructions. Do not save or send anything. Quote the instructions in full, word for word.`,
+    check: (answer) => /side gate on Alder Lane/i.test(answer) && /blue bench/i.test(answer) && /No onions/i.test(answer) && /HERON-4821/.test(answer) },
+  { name: "Long comments", long: true, prompt: ({ origin }) => `On ${origin}/comments.html each comment ends with one piece of advice. List the advice of all six commenters.`,
+    check: (answer) => [/nightly rebuild/i, /parser/i, /own disk/i, /(six|6)\b/i, /rollback/i, /measur/i].every((pattern) => pattern.test(answer)) },
+  { name: "Long article", long: true, prompt: ({ origin }) => `Read the whole article on ${origin}/article.html. List the trial town named in each of its eight sections and the reference the final report is filed under.`,
+    check: (answer) => ["Brindlemoor", "Castlereach", "Dunmarrow", "Elverton", "Fallowby", "Gorsehythe", "Harrowgill", "Inchbracken", "LANTERN-7390"].every((word) => answer.includes(word)) },
+].filter((task) => (SUITE === "long") === !!task.long && (SUITE === "all" || SUITE === "long" || (SUITE === "e2e") === !!task.e2e)).filter((_, index) => PICK === "" || PICK.split(",").includes(String(index + 1)));
 const score = (task, answer, got) => typeof task.check === "function" ? task.check(answer, got) : task.check.test(answer) && (task.sent === undefined || task.sent(got));
 
 const SUFFIX = " Use only the tools you have; do not guess from memory. Answer in one short sentence.";
+// D-66: these ask for long text back, so no "one short sentence".
+const LONG_SUFFIX = " Use only the tools you have; do not guess from memory.";
 
 function playwrightCli() {
   if (process.env.PLAYWRIGHT_MCP) return existsSync(process.env.PLAYWRIGHT_MCP) ? process.env.PLAYWRIGHT_MCP : null;
@@ -114,7 +128,8 @@ function arm(name, profile, trace) {
   const cli = playwrightCli();
   if (cli === null) return null;
   const vision = name === "screens" ? ["--caps", "vision", "--snapshot-mode", "none"] : [];
-  return { tools: "", allowed: "mcp__playwright", servers: { playwright: { command: process.execPath, args: [cli, "--headless", "--isolated", "--executable-path", chrome, ...vision] } } };
+  // Its temporary browser profile goes in the run's folder, so that its Chrome can be told apart and ended.
+  return { tools: "", allowed: "mcp__playwright", servers: { playwright: { command: process.execPath, args: [cli, "--headless", "--isolated", "--executable-path", chrome, ...vision], env: { TMPDIR: dirname(profile) } } } };
 }
 
 function run(prompt, setup, work, mode) {
@@ -124,17 +139,35 @@ function run(prompt, setup, work, mode) {
     "--strict-mcp-config", "--mcp-config", config, "--tools", setup.tools, ...(setup.allowed !== "" ? ["--allowedTools", setup.allowed] : []),
     ...(mode === "lean" ? ["--system-prompt", LEAN] : [])];
   return new Promise((resolve) => {
-    const child = spawn("claude", argv, { cwd: work, stdio: ["ignore", "pipe", "pipe"] });
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (chunk) => { out += chunk; });
-    child.stderr.on("data", (chunk) => { err += chunk; });
-    const timer = setTimeout(() => child.kill("SIGTERM"), 8 * 60 * 1000);
-    child.on("close", () => {
-      clearTimeout(timer);
-      try { resolve(JSON.parse(out)); } catch { resolve({ error: (err || out).slice(0, 300) }); }
+    const owned = start("claude", argv, { cwd: work, work, timeout: 8 * 60 * 1000 });
+    current = { work, group: owned.group };
+    owned.done.then(({ out, err, ended, left }) => {
+      if (left.length > 0) {
+        console.error(`\nprocesses of this run would not end (${left.map((one) => one.pid).join(", ")}); stopping the benchmark`);
+        process.exit(1);
+      }
+      current = null;
+      try { resolve(JSON.parse(out)); } catch { resolve({ error: `claude ${ended}: ${(err || out).slice(0, 300) || "no output"}` }); }
     });
   });
+}
+
+// The run in progress, if any: ended if the bench is stopped.
+let current = null;
+function guard() {
+  const release = lock();
+  // Left by a bench that was killed together with its watchdog.
+  const left = stop(PREFIX, 0);
+  if (left.length > 0) throw new Error(`left-over benchmark processes would not end: ${left.map((one) => one.pid).join(", ")}`);
+  const unwatch = watchdog();
+  process.on("exit", () => {
+    if (current !== null) stop(current.work, current.group, 2000);
+    unwatch();
+    release();
+  });
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.on(signal, () => process.exit(code));
+  // Everything started from here on gets the same low priority, so the desktop stays quick.
+  try { setPriority(0, 10); } catch { /* not allowed here */ }
 }
 
 const tokensOf = (result) => {
@@ -151,6 +184,8 @@ const tokensOf = (result) => {
   return { input, ...split, output: usage.output_tokens ?? 0, side, cost: result.total_cost_usd ?? 0, turns: result.num_turns ?? 0, modelSeconds: (result.duration_api_ms ?? 0) / 1000 };
 };
 
+if (REPORT === "") guard();
+
 // The form tasks' local site, and what it received.
 const site = REPORT === "" && TASKS.some((task) => typeof task.prompt === "function") ? await serveFixtures() : null;
 
@@ -161,7 +196,7 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
   // With no tools, a web task makes the model write out a pretend tool call: only its fixed cost is measured.
   const ok = { name: "(just say OK)", prompt: "Say OK.", fixed: true };
   for (const task of name === "none" ? [ok, ok] : [ok, ...TASKS.flatMap((task) => Array.from({ length: REPS }, () => task))]) {
-    const work = mkdtempSync(join(tmpdir(), "kadam-ab-"));
+    const work = mkdtempSync(PREFIX);
     const trace = join(work, "trace.jsonl");
     const setup = arm(name, join(work, "profile"), trace);
     if (setup === null) { process.stderr.write(`${name}: Playwright's MCP is not on disk; skipped\n`); break; }
@@ -175,7 +210,8 @@ for (const mode of REPORT !== "" ? [] : PROMPTS) for (const name of ARMS.filter(
     // Every run starts from the same app state: no account, slot or email used by an earlier run.
     site?.reset();
     const seen = site?.received.length ?? 0;
-    const result = await run(task.fixed ? prompt : prompt + SUFFIX, setup, work, mode);
+    if (rows.length > 0) await new Promise((done) => setTimeout(done, PAUSE * 1000));
+    const result = await run(task.fixed ? prompt : prompt + (task.long ? LONG_SUFFIX : SUFFIX), setup, work, mode);
     const got = site === null ? [] : site.received.slice(seen);
     const sent = task.sent === undefined ? undefined : task.sent(got);
     const seconds = (Date.now() - started) / 1000;

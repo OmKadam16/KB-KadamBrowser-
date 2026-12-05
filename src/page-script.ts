@@ -42,6 +42,12 @@ const byHandle = new Map();
 const clean = (text) => (text || "").replace(/\s+/g, " ").trim();
 const clip = (text, size) => text.length > size ? text.slice(0, size - 1).trimEnd() + "…" : text;
 const quote = (text) => '"' + text.replace(/"/g, "'") + '"';
+/** Cut text that says how much is missing: "Ring the bell…+23" (D-66). */
+const cut = (text, size) => {
+  if (text.length <= size) return text;
+  const kept = text.slice(0, size - 1).trimEnd();
+  return kept + "…+" + (text.length - kept.length);
+};
 const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD", "META", "LINK", "IFRAME", "OBJECT", "EMBED", "CANVAS", "VIDEO", "AUDIO", "MAP", "svg", "SVG", "math"]);
 const BUTTON_INPUTS = new Set(["button", "submit", "reset", "image", "file", "color"]);
 const CONTAINERS = new Set(["listbox", "menu", "menubar", "tablist", "radiogroup", "tree", "grid", "list", "table", "rowgroup"]);
@@ -423,14 +429,14 @@ function states(el, kind) {
   return out;
 }
 
-function valueOf(el, kind) {
+function valueOf(el, kind, size = 40) {
   if (kind === "s" && el.tagName === "SELECT") { const option = el.selectedOptions[0]; return option ? clip(clean(option.textContent), 30) : ""; }
   if (kind === "r") return String(el.value !== undefined && el.tagName === "INPUT" ? el.value : el.getAttribute("aria-valuenow") || "");
   if (kind !== "f") return undefined;
   // Passwords, sign-in codes and payment fields are never read back (D-61: also when browse typed a test value there).
   if (sensitive(el) !== null) return el.value ? "•••" : "";
   const value = el.tagName === "INPUT" || el.tagName === "TEXTAREA" ? el.value : el.textContent;
-  return clip(clean(value), 40);
+  return cut(clean(value), size);
 }
 
 /** Handles for this list of items and dialogs, reusing the server's state across documents. */
@@ -1178,7 +1184,10 @@ K.find = (state, words) => {
     const term = block.closest("dt");
     const pair = cell && cell.parentElement && cell.parentElement.tagName === "TR" ? [...cell.parentElement.cells].map((one) => clean(one.textContent)).filter(Boolean).join(" | ")
       : term && term.nextElementSibling && term.nextElementSibling.tagName === "DD" ? clean(term.textContent) + " | " + clean(term.nextElementSibling.textContent) : "";
-    const line = clip(pair || picked[0], 200);
+    const chosen = pair || picked[0];
+    // A cut line says how much of its block is missing; read with a few of its words gives it all.
+    const full = pair || clean(block.innerText || block.textContent);
+    const line = chosen.length <= 200 ? chosen : chosen.slice(0, 199).trimEnd() + "…+" + (full.length - chosen.slice(0, 199).trimEnd().length);
     // A word or two that only repeats a matching thing's name says nothing new.
     if (said.has(line) || names.has(line.toLowerCase().slice(0, 40)) || (hits.length > 0 && line.length < 16)) continue;
     said.add(line);
@@ -1211,6 +1220,31 @@ const BLOCKS = /^(P|DIV|LI|UL|OL|H[1-6]|TR|TABLE|SECTION|ARTICLE|HEADER|FOOTER|N
 /** A side box, not a layout column: text that is not floated runs beside it, and it holds no page title. */
 const sideBox = (el) => !el.querySelector("h1") && !!el.parentElement && [...el.parentElement.children].some((other) => other !== el && getComputedStyle(other).float === "none" && (other.textContent || "").length > 200);
 
+/** The blocks of text that say these words, as find shows them (D-66). */
+const TEXT_BLOCKS = "p, li, td, th, dd, dt, blockquote, pre, figcaption, caption, summary";
+function blocksSaying(words) {
+  // Quote marks of any kind match each other; a cut mark copied from find is dropped.
+  const plain = (text) => clean(text).replace(/[\u0022\u0027\u2018\u2019\u201c\u201d]/g, "\u0027").toLowerCase();
+  const want = plain(words.replace(/…(\+\d+)?$/, ""));
+  const out = [];
+  if (want.length < 3) return out;
+  const seen = new Set();
+  for (const doc of documents()) {
+    if (!doc.body) continue;
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null && out.length < 20; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || SKIP.has(parent.tagName)) continue;
+      const block = parent.closest(TEXT_BLOCKS) || parent;
+      if (seen.has(block)) continue;
+      seen.add(block);
+      if (block === doc.body || !block.checkVisibility()) continue;
+      if (plain(block.innerText || block.textContent || "").includes(want)) out.push(block);
+    }
+  }
+  return out;
+}
+
 K.read = (target, withHandles, from, max) => {
   let root = null;
   let start = null;
@@ -1233,12 +1267,22 @@ K.read = (target, withHandles, from, max) => {
   else if (/^[a-z]\d+$/.test(target)) {
     root = element(target);
     if (root === null) return { error: "nothing here is called " + target };
+    // A text field on its own: its whole value, line breaks kept, in parts like any long text.
+    if (/^(INPUT|TEXTAREA)$/.test(root.tagName) && kindOf(root) === "f") {
+      const value = sensitive(root) !== null ? valueOf(root, "f") : String(root.value);
+      return { label: target + " " + quote(nameOf(root, "f")), text: value.slice(from, from + max), total: value.length };
+    }
     if (root.matches("a, button, summary") && root.parentElement) root = root.closest("li, tr, article, section, p, div") || root;
     label = target;
   } else {
     const want = clean(target).toLowerCase();
     const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")].filter((node) => node.checkVisibility());
     start = headings.find((node) => clean(node.textContent).toLowerCase() === want) || headings.find((node) => clean(node.textContent).toLowerCase().includes(want)) || null;
+    const said = start === null ? blocksSaying(target) : [];
+    if (said.length > 0) {
+      const text = (said[0].innerText || said[0].textContent || "").replace(/[ \t]+/g, " ").replace(/ ?\n[ \n]*/g, "\n").trim();
+      return { label: "the text that says " + quote(clip(clean(target), 40)) + (said.length > 1 ? " (the first of " + said.length + " places)" : ""), text: text.slice(from, from + max), total: text.length };
+    }
     if (start === null) return { error: "no heading says " + quote(target) + "; headings: " + headings.slice(0, 12).map((node) => quote(clip(clean(node.textContent), 30))).join(" ") };
     root = document.body;
     label = "the section " + quote(clip(clean(start.textContent), 40));
@@ -1278,7 +1322,8 @@ K.read = (target, withHandles, from, max) => {
     const handle = handleOf.get(el);
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) {
       const kind = kindOf(el);
-      if (kind !== null) out += "[" + (handle || "field") + " " + quote(nameOf(el, kind)) + (valueOf(el, kind) ? "=" + quote(valueOf(el, kind)) : "") + "]";
+      const value = kind === null ? "" : valueOf(el, kind, 500);
+      if (kind !== null) out += "[" + (handle || "field") + " " + quote(nameOf(el, kind)) + (value ? "=" + quote(value) : "") + "]";
       return;
     }
     const block = BLOCKS.test(tag);
