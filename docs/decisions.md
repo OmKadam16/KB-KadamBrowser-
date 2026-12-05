@@ -784,3 +784,79 @@ all ten runs took 7 turns, and none stopped before a "Continue" (main: 1 of 5
 lean, 4 of 5 default). Lean e2e tokens a run 19,544 → 19,572 (+0.1%); web
 tasks 4,804 → 4,882 (+1.6%). Only the wizard's second and third page answers
 grew, by 14 and 24 characters. Numbers in `bench/notes.md`.
+
+### D-65 — Kadam router: other MCP servers behind one small entry (dropped at step 0)
+
+**Status:** approved 2026-12-04 (the user: "Approve all of D-65"), then dropped
+the same day at step 0, as the rule below says. Nothing was built. The record is
+kept; the result is at the end.
+
+**Problem.** Measured with `claude -p "Reply with just OK."` (Sonnet), input tokens a turn: full setup 71,129; no MCP servers 39,130; no skills 71,602; everything off 30,157; no built-in tools either 3,281. So MCP servers cost about 32,000 tokens every turn, even with deferred tools (names and server instructions still load). One real browse run on Opus: about 586k tokens and $0.87 with that setup, 8k and $0.013 with only browse.
+
+**How it works.**
+- The user moves a server: `kadam-router add <name> -- <command>` (or `--url`) writes it to `~/.kadam/router.json`; the user then removes it from Claude Code. A router cannot hide servers Claude connects to directly. It never edits Claude's settings itself.
+- At start Claude sees one tool, `find(words)`, and one line naming the moved servers.
+- `find` searches names and descriptions (by words, no model), then adds the few best matching tools as real tools of the router (`gmail__search_threads`, full schema) and sends `tools/list_changed`, which Claude Code honours, also in `-p`. They are marked to load upfront, so no second search step.
+- Claude calls the real tool; the router forwards arguments and result unchanged. A downstream server starts on first need.
+- Not chosen: one generic `call(server, tool, args)`. Claude's permissions go by tool name, so one "always allow" would allow every tool of every server.
+- First version: tools only, stdio and HTTP with a key from the environment. No OAuth, resources or prompts.
+- Cannot move: claude.ai connectors (claude.ai holds their sign-in) and servers an app supplies itself. Moving a connector means adding the vendor's own server, if it has one we can sign in to.
+
+**Cost per turn (estimate, not measured).**
+- Router at rest: about 300–500 tokens instead of up to 32,000. Ceiling about 31,500 of 71,129 (−44%), only if every server moves.
+- After `find`: plus the loaded schemas, roughly 0.5–3k.
+- Lookup: today a deferred tool already needs a search turn, and `find` takes its place, so no extra turn is expected. If one is needed, it costs a whole turn (about 40k): a 2-turn task would then save only about 16%.
+- To reach −30% about 21,000 of the 32,000 must be movable. Unknown today.
+- Changing the tool list mid-session may drop the prompt cache for one turn (to measure, in dollars).
+
+**Risks and rules.**
+- *Secrets:* the config stores names of environment variables, never values. The router passes each server only its own variables and logs no arguments, results, headers or environment.
+- *Approvals:* every real tool keeps its own name and its annotations, so each asks the user as before. But old rules and hooks on `mcp__<server>__…`, deny rules included, stop matching; `add` says so and shows the new names. The router never calls a tool by itself, never retries a call, never approves anything.
+- *Errors, timeouts:* a time limit per call; the downstream error is returned with the server's name; a dead server fails only its own tools. A timed-out call may have happened: say so, no retry.
+- *Name clashes:* always prefix with the server name; refuse duplicate server names; shorten names so the full name stays within 128 characters.
+- *Untrusted text:* downstream instructions are not forwarded. Descriptions and results are data: cut to a size limit, labelled with their server, never placed in the router's own instructions. If a tool's description or schema changes after `add`, hold it until the user accepts. Downstream requests for input or model calls are refused in version one.
+- *Missed tool:* Claude may not think to call `find`. The server line and the measurement cover this.
+
+**Measuring, with the stop rules written now.**
+0. Before any code: measure how much of the 32,000 belongs to servers that can move (temporary `--strict-mcp-config` lists, the user's settings untouched). **Stop if under 21,000.**
+1. Local fake servers only (no real accounts): N servers with realistic tool lists; tasks that use 1 of N; direct against router, same day, 5 runs each, lean and default prompts, Sonnet.
+- **Keep only if** all hold: tokens per turn fall at least 30%; tokens per task also fall; cost per task is not higher; every run is right; every call that asked for approval directly still asks through the router (checked with a deny-by-default run: nothing gets through).
+- Otherwise drop it and keep this record.
+
+**Apart from browse.** Same repository, but its own server and entry, off unless the user adds it with its config file. `browse` gets no new tool, flag text or instructions: a test checks its definition is byte for byte the same, and `npm run bench` must not rise.
+
+**Cheaper alternative to weigh first.** Turning off unused servers per project (`/mcp`, or `--strict-mcp-config` with a short list) needs no code and saves the same tokens. The router only wins if which server is needed changes from task to task.
+
+**Source.** Tool search, `list_changed`, load-upfront marking and permission names: https://code.claude.com/docs/en/mcp (read 2026-12-04). Not yet tried by us.
+
+**Result of step 0 (2026-12-04, Claude Code 2.1.328, Sonnet).** The same
+one-line prompt, three runs of each set, in two ways: from an empty folder
+waiting for every server to connect, and from a project folder without waiting.
+The sets: everything; no MCP (`--strict-mcp-config`); claude.ai connectors off
+for that run only (`ENABLE_CLAUDEAI_MCP_SERVERS=false`). No setting or config
+file was changed or read by us; only token counts, server names and states and
+tool names were kept, outside the repository.
+
+| input tokens a turn (mean of 3) | waiting for all | not waiting |
+|---|---:|---:|
+| everything | 101,754 | 66,939 |
+| without claude.ai connectors | 28,681 | 29,370 |
+| no MCP | 25,675 | 26,207 |
+| **MCP in all** | 76,078 | 40,732 |
+| claude.ai connectors | 73,073 (96%) | 37,569 (92%) |
+| **everything else, browse included: the most that could move** | **3,006** | **3,163** |
+
+The most that could move is about 3,000 tokens, against the 21,000 needed, so
+the router would save at most 3–5% of a turn where it had to save 30%.
+**Dropped.** The totals differ from the first figures (71,129 and 39,130)
+because they depend on how many servers have connected when the first prompt is
+built; the movable part was about the same in both ways.
+
+What would save the tokens is turning off unused claude.ai connectors. That
+needs no code and is the user's choice (`/mcp` per project in the terminal, or
+`ENABLE_CLAUDEAI_MCP_SERVERS=false` for one run). The desktop app delivers its
+connectors itself, so there they are turned off in the app.
+
+**Look again if** a user's MCP tokens come mostly from servers they configure
+themselves, or if a router that signs in to remote servers (OAuth) and replaces
+connectors is wanted. That is a much larger design and needs its own record.
