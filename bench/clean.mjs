@@ -46,6 +46,34 @@ export function stop(match, group, grace = 4000) {
   return leftovers(match, group);
 }
 
+/**
+ * Runs one program in a process group of its own, and ends everything of the run when it is over. Every timer
+ * here belongs to this run: one left running would reach into the next.
+ */
+export function start(command, argv, { cwd, work, timeout, linger = 5000 }) {
+  const child = spawn(command, argv, { cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const group = child.pid ?? 0;
+  const done = new Promise((resolve) => {
+    let out = "";
+    let err = "";
+    let late = false;
+    let straggling;
+    child.stdout.on("data", (chunk) => { out += chunk; });
+    child.stderr.on("data", (chunk) => { err += chunk; });
+    const limit = setTimeout(() => { late = true; stop(work, group); }, timeout);
+    // Something it started may hold the pipes open after it has ended.
+    child.on("exit", () => { straggling = setTimeout(() => stop(work, group), linger); });
+    child.on("error", (error) => { err += error.message; });
+    child.on("close", (code, signal) => {
+      clearTimeout(limit);
+      clearTimeout(straggling);
+      const ended = late ? `ran past ${timeout / 1000} s` : signal !== null ? `was ended by ${signal}` : `exited with code ${code}`;
+      resolve({ out, err, ended, left: stop(work, group) });
+    });
+  });
+  return { group, done };
+}
+
 /** Only one bench at a time. Returns the release; throws if another one is running. */
 export function lock(file = LOCK) {
   for (let attempt = 0; ; attempt++) {

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
-import { leftovers, lock, stop } from "../bench/clean.mjs";
+import { leftovers, lock, start, stop } from "../bench/clean.mjs";
 
 const skip = process.platform === "win32" ? "needs ps" : false;
 const CLEAN = pathToFileURL(fileURLToPath(new URL("../bench/clean.mjs", import.meta.url))).href;
@@ -74,5 +74,20 @@ test("when the bench is killed outright, the watchdog ends what it started", { s
     stop(work, 0, 0);
     bench.kill("SIGKILL");
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("a finished run's cleanup never reaches the next run, and an ended run says how it ended", { skip }, async () => {
+  const [one, two] = [folder(), folder()];
+  const go = (work, script) => start(process.execPath, ["-e", script, work], { cwd: work, work, timeout: 20000, linger: 300 });
+  try {
+    assert.equal((await go(one, "console.log('first')").done).out.trim(), "first");
+    // Longer than the first run's linger: a timer left over from it would end this one.
+    const second = await go(two, "setTimeout(() => console.log('second'), 1500)").done;
+    assert.equal(second.out.trim(), "second", second.ended);
+    assert.equal(second.ended, "exited with code 0");
+    assert.equal((await go(one, "process.kill(process.pid, 'SIGKILL')").done).ended, "was ended by SIGKILL");
+  } finally {
+    for (const work of [one, two]) { stop(work, 0, 0); rmSync(work, { recursive: true, force: true }); }
   }
 });

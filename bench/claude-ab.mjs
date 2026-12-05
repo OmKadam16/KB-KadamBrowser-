@@ -30,7 +30,6 @@
 // a pause between runs (--pause seconds, default 3). After every run, and when the
 // bench is stopped or killed, everything the run started is ended (bench/clean.mjs).
 
-import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, setPriority, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -38,7 +37,7 @@ import { fileURLToPath } from "node:url";
 
 import { findChrome } from "../dist/cdp.js";
 import { serveFixtures } from "../test/helpers.mjs";
-import { PREFIX, lock, stop, watchdog } from "./clean.mjs";
+import { PREFIX, lock, start, stop, watchdog } from "./clean.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "..", "dist", "cli.js");
@@ -131,26 +130,15 @@ function run(prompt, setup, work, mode) {
     "--strict-mcp-config", "--mcp-config", config, "--tools", setup.tools, ...(setup.allowed !== "" ? ["--allowedTools", setup.allowed] : []),
     ...(mode === "lean" ? ["--system-prompt", LEAN] : [])];
   return new Promise((resolve) => {
-    // Its own process group: everything it starts can be ended together.
-    const child = spawn("claude", argv, { cwd: work, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    current = { work, group: child.pid ?? 0 };
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (chunk) => { out += chunk; });
-    child.stderr.on("data", (chunk) => { err += chunk; });
-    const timer = setTimeout(() => stop(work, current.group), 8 * 60 * 1000);
-    // Something claude started may hold the pipes open after it has ended.
-    child.on("exit", () => setTimeout(() => stop(work, current.group), 5000).unref());
-    child.on("error", (error) => { err += error.message; });
-    child.on("close", () => {
-      clearTimeout(timer);
-      const left = stop(work, current.group);
+    const owned = start("claude", argv, { cwd: work, work, timeout: 8 * 60 * 1000 });
+    current = { work, group: owned.group };
+    owned.done.then(({ out, err, ended, left }) => {
       if (left.length > 0) {
         console.error(`\nprocesses of this run would not end (${left.map((one) => one.pid).join(", ")}); stopping the benchmark`);
         process.exit(1);
       }
       current = null;
-      try { resolve(JSON.parse(out)); } catch { resolve({ error: (err || out).slice(0, 300) }); }
+      try { resolve(JSON.parse(out)); } catch { resolve({ error: `claude ${ended}: ${(err || out).slice(0, 300) || "no output"}` }); }
     });
   });
 }
