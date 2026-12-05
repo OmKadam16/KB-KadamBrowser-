@@ -7,7 +7,7 @@
 // to it instead of starting another.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 
@@ -38,14 +38,61 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * D-67: who is using a window browse started: one file per session in the profile folder, named pid-number.
+ * The last one out closes the window, also a window left behind by a server that was killed. A window with
+ * no such folder was not started by browse and is never closed.
+ */
+const USERS = "kadam-browse-users";
+let sessions = 0;
+/** Chromes spawned but not yet handed to a session: killed if this process ends first. */
+const starting = new Set<ChildProcess>();
+process.on("exit", () => { for (const child of starting) child.kill(); });
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Joins the users of a window browse started; null for a window it did not start. */
+function enter(profile: string, started: boolean): string | null {
+  const folder = join(profile, USERS);
+  if (started) {
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder);
+  } else if (!existsSync(folder)) return null;
+  const mine = join(folder, `${process.pid}-${++sessions}`);
+  writeFileSync(mine, "");
+  return mine;
+}
+
+/** Leaves; true when no other living user is left. */
+function lastOut(profile: string, mine: string): boolean {
+  rmSync(mine, { force: true });
+  let left: string[];
+  try { left = readdirSync(join(profile, USERS)); } catch { return false; }
+  for (const name of left) {
+    if (alive(Number(name.split("-")[0]))) return false;
+    rmSync(join(profile, USERS, name), { force: true });
+  }
+  return true;
+}
+
 export class BrowseChrome {
   readonly port: number;
   readonly profile: string;
   readonly headless: boolean;
-  /** True when this process started the window (and so closes it). */
+  /** True when this process started the window. */
   readonly launched: boolean;
   readonly #process: ChildProcess | null;
+  /** This session's file among the window's users; null for a window browse did not start (never closed). */
+  #user: string | null;
   #browser: Connection | null = null;
+  #closing: Promise<void> | null = null;
 
   private constructor(port: number, profile: string, headless: boolean, child: ChildProcess | null) {
     this.port = port;
@@ -53,6 +100,7 @@ export class BrowseChrome {
     this.headless = headless;
     this.launched = child !== null;
     this.#process = child;
+    this.#user = enter(profile, child !== null);
   }
 
   /** `windowless`: start Chrome with no window yet (the first new tab opens one), for starting it early. */
@@ -75,17 +123,21 @@ export class BrowseChrome {
       ...(options.windowless === true && !options.headless ? ["--no-startup-window"] : ["about:blank"]),
     ];
     const child = spawn(options.chrome, args, { stdio: ["ignore", "ignore", "pipe"] });
+    starting.add(child);
     let output = "";
     let exited = false;
     child.stderr!.on("data", (chunk: Buffer) => { output = (output + chunk.toString()).slice(-2000); });
-    child.on("exit", () => { exited = true; });
+    child.on("exit", () => { exited = true; starting.delete(child); });
+    child.on("error", () => { exited = true; starting.delete(child); });
     for (let waited = 0; waited < 20000; waited += 100) {
       if (existsSync(portFile)) {
         const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
         if (port > 0) {
           try {
             await json(`http://127.0.0.1:${port}/json/version`, "GET", 1000);
-            return new BrowseChrome(port, options.profile, options.headless, child);
+            const started = new BrowseChrome(port, options.profile, options.headless, child);
+            starting.delete(child);
+            return started;
           } catch {
             // Not listening yet.
           }
@@ -132,12 +184,48 @@ export class BrowseChrome {
     await fetch(`http://127.0.0.1:${this.port}/json/close/${id}`, { signal: AbortSignal.timeout(2000) });
   }
 
-  close(): void {
-    this.#browser?.close();
-    if (this.#process !== null) {
-      this.#process.kill();
-      // The profile stays: that is where the user's sign-ins live.
-      rmSync(join(this.profile, "DevToolsActivePort"), { force: true });
+  /** Whether the window still answers. */
+  async answers(): Promise<boolean> {
+    return json(`http://127.0.0.1:${this.port}/json/version`, "GET", 1000).then(() => true, () => false);
+  }
+
+  /**
+   * Lets go of the window, and closes it when no other session uses it. Resolves when Chrome is gone.
+   * A Chrome this process spawned is signalled before the first await, so it goes even if the process exits.
+   */
+  close(): Promise<void> {
+    this.#closing ??= this.#close();
+    return this.#closing;
+  }
+
+  async #close(): Promise<void> {
+    const mine = this.#user;
+    if (mine === null || !lastOut(this.profile, mine)) {
+      this.#browser?.close();
+      return;
+    }
+    // The profile stays: that is where the user's sign-ins live.
+    rmSync(join(this.profile, USERS), { recursive: true, force: true });
+    rmSync(join(this.profile, "DevToolsActivePort"), { force: true });
+    const child = this.#process;
+    if (child !== null) {
+      this.#browser?.close();
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      const gone = new Promise<void>((done) => child.once("exit", () => done()));
+      child.kill();
+      const timer = setTimeout(() => child.kill("SIGKILL"), 4000);
+      await gone;
+      clearTimeout(timer);
+      return;
+    }
+    // A window left behind by a killed server: ask it to close, and wait until it stops answering.
+    try {
+      const browser = await this.browser();
+      await browser.send("Browser.close", {}, 3000).catch(() => undefined);
+      browser.close();
+      for (let waited = 0; waited < 4000 && (await this.answers()); waited += 100) await sleep(100);
+    } catch {
+      // It is gone already.
     }
   }
 }

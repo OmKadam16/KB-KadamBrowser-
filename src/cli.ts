@@ -31,6 +31,8 @@ if (flag("--help") || flag("-h")) {
 
   kadam-browse [--headless] [--profile <dir>]   serve MCP over stdio; Chrome starts at once, with no
                                                  window until the first call (--no-warm: at the first call)
+  kadam-browse --idle-minutes <n>                close browse's own Chrome after n quiet minutes
+                                                 (default 10 headless, 30 with a window; 0: never)
   kadam-browse --attach [<folder>]               use your own running Chrome instead; first turn on
                                                  remote debugging at chrome://inspect/#remote-debugging
   kadam-browse try <url> ["click b3; ..."]      open a page and run steps once
@@ -63,6 +65,9 @@ const headless = flag("--headless") || process.env.KADAM_BROWSE_HEADLESS === "1"
 // D-61: test passwords and cards on local development hosts only (tests, the benchmark, your own app).
 const testSites = flag("--test-sites");
 const profile = resolve(option("--profile") ?? defaultProfile());
+// D-67: browse's own Chrome closes after a quiet spell: 10 minutes headless, 30 with a window (it may be in use by hand).
+const asked = Number(option("--idle-minutes") ?? process.env.KADAM_BROWSE_IDLE_MINUTES ?? Number.NaN);
+const idleMinutes = Number.isFinite(asked) && asked >= 0 ? asked : headless ? 10 : 30;
 const chrome = findChrome() ?? (attach !== undefined ? "" : null);
 if (chrome === null) {
   process.stderr.write("kadam-browse: no Chrome, Chromium, Edge or Brave found; install one or set KADAM_CHROME to its path\n");
@@ -80,5 +85,5 @@ if (args[0] === "try") {
   process.exit(0);
 }
 
-await serve({ chrome, profile, headless, attach, warm, testSites });
+await serve({ chrome, profile, headless, attach, warm, testSites, idleMinutes });
 process.exit(0);
