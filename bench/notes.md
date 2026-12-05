@@ -425,6 +425,29 @@ Read with care:
 
 `npm run check`: 80/80. `npm run bench`: 14/14, 5,290 tokens (main: 5,263).
 
+### Booking rechecked before merging
+
+"Book appointment" alone, 10 runs a prompt on each side, the same day, main and
+the fix taking turns two runs at a time:
+
+| Book appointment (10 runs) | main | fix |
+|---|---:|---:|
+| Lean: right | 10/10 | 10/10 |
+| Lean: tokens a run ± sd (spread) | 15,446 ± 1,586 (10%) | 15,283 ± 1,804 (12%) |
+| Lean: median, turns, dollars a run | 14,752, 6.2, $0.0166 | 14,398, 6.2, $0.0164 |
+| Default: right | 10/10 | 10/10 |
+| Default: tokens a run ± sd (spread) | 34,426 ± 4,466 (13%) | 31,896 ± 3,522 (11%) |
+| Default: median, turns, dollars a run | 35,130, 6.8, $0.0287 | 30,060, 6.3, $0.0275 |
+| Runs with a `read` in the first call after opening (lean, default) | 3, 3 | 2, 3 |
+| Runs whose first call after opening only looked (`read`, `outline`, `find`) | 3, 7 | 1, 4 |
+
+Lean is 1% lower with the fix, so the 21% above was the five runs' chance.
+Browse's answers are the same: the 20 step histories both sides share got
+answers of the same size, and a scripted walk through the task differs only in
+the random booking number. The spread both sides keep comes from how Claude
+starts: the booking page's first answer lists the form's fields and
+"Confirm booking", not the services to pick, so some runs read or outline first.
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to
