@@ -448,6 +448,53 @@ the random booking number. The spread both sides keep comes from how Claude
 starts: the booking page's first answer lists the form's fields and
 "Confirm booking", not the services to pick, so some runs read or outline first.
 
+## D-66: long text (kept)
+
+**Cause.** Field values were cut at 40 characters even in `read`, `find` lines
+at 200 with no way on, and `read` gave 2,000 characters a step.
+
+**Fix.** A cut says how much is missing, and `read` can give any of it whole.
+
+Sonnet 5.5, five runs each, main run the same evening, one run at a time with
+the D-67 cleanup. `--suite long` is new; "File upload" is left out of the web
+tasks.
+
+| Three long-text tasks | main | D-66 |
+|---|---:|---:|
+| Lean: right | 10/15 | 15/15 |
+| Lean: tokens a run, turns | 17,357, 6.27 | 12,168, 4.40 |
+| Lean: dollars a run, seconds | $0.0248, 16.1 | $0.0202, 11.7 |
+| Default: right | 10/15 | 15/15 |
+| Default: tokens a run, turns | 30,714, 6.53 | 22,274, 3.80 |
+| Default: dollars a run, seconds | $0.0339, 15.7 | $0.0279, 11.3 |
+
+| Seven flows | main | D-66 |
+|---|---:|---:|
+| Lean: right | 35/35 | 35/35 |
+| Lean: tokens a run, turns | 18,975, 7.14 | 19,044, 7.14 |
+| Lean: dollars a run, seconds | $0.0199, 19.3 | $0.0200, 19.4 |
+| Default: right | 35/35 | 35/35 |
+| Default: tokens a run, turns | 36,584, 7.11 | 37,827, 7.31 |
+| Default: dollars a run, seconds | $0.0291, 19.3 | $0.0296, 19.9 |
+
+| Nine web tasks | main | D-66 |
+|---|---:|---:|
+| Lean: right | 45/45 | 45/45 |
+| Lean: tokens a run, turns | 5,004, 2.56 | 4,877, 2.49 |
+| Lean: dollars a run, seconds | $0.0076, 10.7 | $0.0073, 10.5 |
+| Default: right | 45/45 | 45/45 |
+| Default: tokens a run, turns | 11,236, 2.53 | 11,023, 2.49 |
+| Default: dollars a run, seconds | $0.0163, 10.8 | $0.0163, 10.7 |
+
+| Long-text task, tokens a run (right of 5) | main | D-66 |
+|---|---:|---:|
+| Long note, lean | 16,526 (0) | 3,626 (5) |
+| Long note, default | 33,566 (0) | 8,554 (5) |
+| Long comments, lean | 11,176 (5) | 10,551 (5) |
+| Long comments, default | 20,340 (5) | 20,407 (5) |
+| Long article, lean | 24,369 (5) | 22,327 (5) |
+| Long article, default | 38,236 (5) | 37,860 (5) |
+
 ## Where it is still weak
 
 - **Canvas apps.** On OpenStreetMap the map is a canvas: the agent has to
