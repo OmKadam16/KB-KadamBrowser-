@@ -787,7 +787,7 @@ grew, by 14 and 24 characters. Numbers in `bench/notes.md`.
 
 ### D-66 — Long text: say what was cut, and give all of it when asked
 
-**Status:** proposed 2026-12-04, asked for by the user after three real runs.
+**Status:** built; the keep rule was met on 2026-12-04. Asked for by the user after three real runs.
 
 **Problem.** Seen in those runs (Sonnet, only browse):
 
@@ -825,3 +825,16 @@ textarea, long comments, a long article) get the full text in every run; no
 task has fewer runs right; lean tokens on the existing end-to-end tasks rise at
 most 3%; tokens on the ten web tasks rise at most 3%. Otherwise the change is
 dropped and this record stays.
+
+**Result.** Against main run the same evening, one run at a time, 440 runs, none
+failed. The web set was nine tasks, not ten: "File upload" sends a file to an
+outside site and was left out. The long note was right 0 of 10 times on main and
+10 of 10 with the change; the long comments and article were right every time in
+both. No task had fewer runs right. Lean end-to-end tokens a run 18,975 →
+19,044 (+0.4%); web tasks −2.5% lean and −1.9% default. All four conditions met.
+
+Outside the rule: default end-to-end tokens rose 3.4% (36,584 → 37,827),
+mostly "Helpdesk ticket" (+18%, 7.4 turns against 6.4), where Claude chose
+different steps at the "Assign to" list. Nothing on that page is cut, and main
+also took 7 turns in 2 of its 5 runs. Without that task the rise is 1.4%.
+Numbers in `bench/notes.md`.
